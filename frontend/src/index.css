@@ -1,33 +1,70 @@
+@import './styles/transitions.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --faculty-primary: #163B65;
+    --faculty-dark: #0F2947;
+    --faculty-secondary: #2563EB;
+    --faculty-light: #DBEAFE;
+    --faculty-on-primary: #FFFFFF;
+    --faculty-ring: #2563EB;
+
+    --erp-bg: #F5F7FA;
+    --erp-card: #FFFFFF;
+    --erp-surface: #F5F7FA;
+    --erp-text: #172B4D;
+    --erp-text-secondary: #4A5A70;
+    --erp-text-muted: #5A6A80;
+    --erp-border: #E7ECF2;
+    --erp-border-strong: #D5DEE8;
+  }
+
+  .dark {
+    --erp-bg: #0B1120;
+    --erp-card: #111827;
+    --erp-surface: #1E293B;
+    --erp-text: #F1F5F9;
+    --erp-text-secondary: #94A3B8;
+    --erp-text-muted: #8494A7;
+    --erp-border: #1E293B;
+    --erp-border-strong: #334155;
+  }
+
   html {
     color-scheme: light;
-    background-color: #F5F7FA;
-    color: #172B4D;
+    background-color: var(--erp-bg);
+    color: var(--erp-text);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 14px;
     line-height: 1.5;
-    background-color: #F5F7FA;
-    color: #172B4D;
+    background-color: var(--erp-bg);
+    color: var(--erp-text);
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, h5, h6 {
     line-height: 1.3;
-    color: #172B4D;
+    color: var(--erp-text);
     letter-spacing: -0.01em;
   }
 
   /* WCAG 2.2 AA focus ring */
   :focus-visible {
-    outline: 2px solid #2563EB;
+    outline: 2px solid var(--faculty-ring);
     outline-offset: 2px;
   }
 }

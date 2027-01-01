@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useFacultyTheme } from '@/lib/faculty-theme-context';
 import {
   clearAnalyticsCache,
   fetchDashboardAnalytics,
@@ -12,49 +13,13 @@ import type {
 } from '../types/analytics.types';
 
 const SAVED_VIEWS_KEY = 'nsbm_erp_saved_dashboard_views_v1';
-const THEME_KEY = 'nsbm_erp_dashboard_theme_v1';
 
 export function useDashboardTheme() {
-  const [theme, setTheme] = React.useState<'light' | 'dark'>(() => {
-    if (typeof window === 'undefined') return 'light';
-    return (localStorage.getItem(THEME_KEY) as 'light' | 'dark') || 'light';
-  });
-
-  const applyTheme = React.useCallback((next: 'light' | 'dark') => {
-    const root = document.documentElement;
-    // Suppress CSS transitions during theme switch to prevent color smearing (better-ui)
-    const style = document.createElement('style');
-    style.textContent = '*, *::before, *::after { transition: none !important; }';
-    document.head.appendChild(style);
-
-    if (next === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem(THEME_KEY, next);
-    setTheme(next);
-
-    // Force style flush then restore transitions on next frame
-    void window.getComputedStyle(root).opacity;
-    requestAnimationFrame(() => {
-      style.remove();
-    });
-  }, []);
-
-  React.useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [theme]);
-
-  const toggleTheme = React.useCallback(() => {
-    applyTheme(theme === 'light' ? 'dark' : 'light');
-  }, [applyTheme, theme]);
-
-  return { theme, toggleTheme, setTheme: applyTheme };
+  const { colorMode, toggleColorMode } = useFacultyTheme();
+  return {
+    theme: colorMode,
+    toggleTheme: toggleColorMode,
+  };
 }
 
 export function useDashboardAnalytics(initialRole?: string) {

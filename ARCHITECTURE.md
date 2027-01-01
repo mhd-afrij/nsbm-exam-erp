@@ -1,214 +1,167 @@
-# NSBM Examination & Grading ERP — Architecture
+# NSBM Examination and Grading ERP architecture
 
-This document describes the repository layout, frontend and backend architecture, database design, shared contracts, infrastructure, and development/CI commands for **NSBM Exam ERP** (`nsbm-exam-erp`).
+This document covers the repository layout, frontend and backend modules, database schema, shared contracts, infrastructure, and build commands for `nsbm-exam-erp`.
 
----
+## Monorepo folder structure and responsibilities
 
-## 1. Monorepo Folder Structure & Responsibilities
-
-The repository is an **npm workspaces** monorepo (`workspaces: ["frontend", "backend", "shared"]`, Node.js `>=22`, TypeScript `^5.5.0`):
+The repository uses npm workspaces (`frontend`, `backend`, `shared`) on Node.js 22+ and TypeScript 5.5+.
 
 ```text
 nsbm-exam-erp/
 ├── .github/
-│   └── workflows/ci.yml          # GitHub Actions CI (typecheck, lint, test, build)
-├── backend/                      # @nsbm/backend — NestJS 10 REST API (/api/v1)
+│   └── workflows/ci.yml          # CI checks: typecheck, lint, test, build
+├── backend/                      # @nsbm/backend: NestJS 10 REST API (/api/v1)
 │   ├── src/
-│   │   ├── common/               # Global filter, guard, interceptor, decorators, HTTP types
-│   │   ├── config/               # Environment & app configuration
-│   │   ├── modules/              # 19 domain & platform NestJS modules
-│   │   ├── prisma/               # PrismaModule & PrismaService
+│   │   ├── common/               # Exception filter, permissions guard, audit interceptor, decorators
+│   │   ├── config/               # Environment and app configuration
+│   │   ├── modules/              # 16 domain and platform NestJS modules
+│   │   ├── prisma/               # PrismaModule and PrismaService
 │   │   ├── app.module.ts         # Root NestJS module
-│   │   └── main.ts               # Bootstrap, CORS, cookies, global prefix & pipes/guards
-│   └── test/                     # Jest integration/unit specs (phase1–phase4)
+│   │   └── main.ts               # Express bootstrap, CORS, cookies, global pipes and guards
+│   └── test/                     # Jest specs (phase1 through phase6, analytics-dashboard)
 ├── database/
 │   └── prisma/
 │       ├── migrations/
-│       │   └── 0001_init/        # Initial PostgreSQL 16 DDL, GiST constraints & triggers
-│       ├── schema.prisma         # Prisma data model (61 models)
-│       └── seed.ts               # Roles, permissions, role-permission matrix & initial data
-├── docs/                         # Product, technical, UI/UX, schema & planning docs
-├── frontend/                     # @nsbm/frontend — Vite + React 18 + Tailwind SPA
+│       │   └── 0001_init/        # Initial PostgreSQL DDL, GiST constraints, and triggers
+│       ├── schema.prisma         # Prisma schema (61 models)
+│       └── seed.ts               # 13 roles, permissions, role matrix, and seed records
+├── docs/                         # Product, technical, UI/UX, schema, and planning docs
+├── frontend/                     # @nsbm/frontend: Vite 5 + React 18 + Tailwind SPA
 │   └── src/
 │       ├── app/                  # App.tsx, router.tsx, RoleGuard.tsx
-│       ├── components/           # Shared UI primitives (ui/) and data-table/
-│       ├── features/             # 12 domain feature modules
-│       ├── layouts/              # Role-specific shells, Sidebar, TopBar, PageHeader
+│       ├── components/           # Shared UI primitives and TanStack DataTable
+│       ├── features/             # 18 domain feature directories
+│       ├── layouts/              # Role layouts, grouped Sidebar, TopBar, AppShell
 │       └── lib/                  # api-client.ts, auth-context.tsx, utils.ts
 ├── infrastructure/
 │   ├── deploy/                   # Deployment notes
-│   ├── docker/                   # Dockerfile.backend & Dockerfile.frontend
-│   ├── nginx/nginx.conf          # Reverse proxy (/api -> backend:3001, / -> frontend:80)
-│   ├── postgres/init.sql         # Enables btree_gist extension on DB init
-│   └── redis/redis.conf          # Redis 7 AOF + LRU memory configuration
-├── scripts/                      # Helper/maintenance scripts
-├── shared/                       # @nsbm/shared — Roles, permissions & Zod contracts
+│   ├── docker/                   # Dockerfile.backend and Dockerfile.frontend
+│   ├── nginx/nginx.conf          # Reverse proxy (/api to backend:3001, / to frontend:80)
+│   ├── postgres/init.sql         # Enables btree_gist on database initialization
+│   └── redis/redis.conf          # Redis 7 AOF and LRU memory config
+├── scripts/                      # Maintenance scripts
+├── shared/                       # @nsbm/shared: roles, permissions, and Zod schemas
 │   └── src/
 │       ├── constants/            # roles.ts, permissions.ts
-│       ├── schemas/              # common.ts (Zod primitives & DTO schemas)
+│       ├── schemas/              # common.ts
 │       └── index.ts
-├── storage/                      # Local dev object storage fallback (papers, appeals, transcripts, admission-cards)
+├── storage/                      # Local storage directories (papers, appeals, transcripts, admission-cards)
 ├── tests/
-│   └── e2e/                      # End-to-end specs (registration, grading, publication, appeal)
+│   └── e2e/                      # Playwright specs (registration, grading, publication, appeal)
 ├── .env.example                  # Environment variable template
-├── docker-compose.yml            # Local & containerized stack orchestration
-└── package.json                  # Workspace scripts & shared devDependencies
+├── docker-compose.yml            # Service orchestration
+└── package.json                  # Workspace scripts
 ```
 
----
+## Frontend architecture
 
-## 2. Frontend Architecture
+The frontend runs on Vite 5, React 18, TypeScript, React Router DOM v6 (`createBrowserRouter`), Tailwind CSS 3.4, Radix UI, TanStack Table v8, Recharts, Apache ECharts, Framer Motion, and React Hook Form with Zod (`@hookform/resolvers`).
 
-**Stack:** Vite 5, React 18, TypeScript, React Router DOM v6 (`createBrowserRouter`), Tailwind CSS 3.4, Radix UI primitives, TanStack Table v8, React Hook Form + Zod (`@hookform/resolvers`).
+### Application shell (`frontend/src/app/`)
 
-### Core Application Shell (`frontend/src/app/`)
-- **`App.tsx`**: Wraps the application in `ToastProvider`, `AuthProvider`, and `RouterProvider`.
-- **`router.tsx`**: Defines public routes (`/login`), root redirect (`HomeRedirect` -> `/dashboard` or `/login`), and authenticated routes nested under a top-level `<RoleGuard />`.
-- **`RoleGuard.tsx`**: Checks `useAuth()` loading/authenticated state, optional `roles`, and `permissions` (`hasAnyPermission`). Redirects unauthenticated users to `/login` and renders an "Access restricted" view when permissions are insufficient.
+- `App.tsx`: Wraps the app in `ToastProvider`, `AuthProvider`, and `RouterProvider`.
+- `router.tsx`: Defines `/login`, `HomeRedirect` (`/dashboard` or `/login`), and authenticated routes nested under `RoleGuard`.
+- `RoleGuard.tsx`: Checks `useAuth()` loading state, roles, and `hasAnyPermission`. Unauthenticated users redirect to `/login`; unauthorized users see an access restricted screen.
 
-### Layouts & Navigation (`frontend/src/layouts/`)
-- **`AppShell.tsx`**, **`Sidebar.tsx`**, **`TopBar.tsx`**, **`PageHeader.tsx`**: Shared structural chrome using the Tailwind design tokens in `frontend/tailwind.config.ts` (brand colors `#1B5FA8` / `#7CC242`, surface `#F4F7FB`, semantic status tokens for `approved`, `review`, `rejected`, `submitted`, `verified`).
-- **Role-grouped layouts**:
-  - `AdminLayout`: `/dashboard`, `/university`, `/courses`, `/users`, `/audit`, `/settings`
-  - `StudentLayout`: `/students`
-  - `LecturerLayout`: `/lecturers`
-  - `ExamLayout`: `/halls`, `/schedule`, `/registration`, `/papers`, `/conduct`, `/grading`, `/verification`
+### Layouts and navigation (`frontend/src/layouts/`)
 
-### Feature Modules (`frontend/src/features/`)
-Each domain lives in its own feature folder (`academic`, `audit`, `auth`, `conduct`, `dashboard`, `examinations`, `grading`, `papers`, `settings`, `students`, `users`, `verification`).
+- `AppShell.tsx`, `Sidebar.tsx`, `TopBar.tsx`, and `PageHeader.tsx` use the Light Executive palette in `frontend/tailwind.config.ts` (`#F5F7FA` background, `#FFFFFF` cards and sidebar, `#163B65` navy, `#2563EB` blue, `#172B4D` primary text, `#718096` secondary text, `#E7ECF2` borders).
+- `Sidebar.tsx` groups navigation into Overview, Academic and People, Examinations, Grading and Results, and Insights and Admin, with Radix tooltips in collapsed mode and a mobile drawer.
+- `TopBar.tsx` renders breadcrumbs, global student search, the notification popover, and the user account menu.
+- Role layout wrappers: `AdminLayout`, `StudentLayout`, `LecturerLayout`, and `ExamLayout`.
 
-### Shared Client Utilities (`frontend/src/lib/`)
-- **`auth-context.tsx`**: Manages the current authenticated user, roles, permissions, and helper checks (`hasRole`, `hasAnyPermission`).
-- **`api-client.ts`**: Typed HTTP client communicating with `/api/v1` (proxied in Vite dev server from `/api` to `http://localhost:3001`, or via Nginx in production) with cookie credentials and CSRF header handling.
-- **`vite.config.ts`**: Resolves `@` to `./src` and `@nsbm/shared` to `../shared/src/index.ts`.
+### Feature modules (`frontend/src/features/`)
 
----
+Feature directories organize pages, components, hooks, services, and types for `academic`, `analytics`, `appeals`, `audit`, `auth`, `conduct`, `dashboard`, `examinations`, `grading`, `notifications`, `papers`, `reports`, `results`, `settings`, `students`, `transcripts`, `users`, and `verification`.
 
-## 3. Backend Architecture
+### Shared client utilities (`frontend/src/lib/`)
 
-**Stack:** NestJS 10, Express platform, Prisma Client 5, Argon2, `otplib` (TOTP MFA), `cookie-parser`, Zod.
+- `auth-context.tsx`: Stores the current user, roles, and permissions, and exposes `hasRole` and `hasAnyPermission`.
+- `api-client.ts`: Wraps `fetch` for `/api/v1` with cookie credentials and the `x-csrf-token` header on mutating requests.
+- `vite.config.ts`: Maps `@` to `./src`, `@nsbm/shared` to `../shared/src/index.ts`, and proxies `/api` to `http://localhost:3001`.
 
-### Bootstrap & Request Pipeline (`backend/src/main.ts`)
-- Global API prefix: `api/v1`
-- Cookie parsing enabled (`cookie-parser`) and CORS configured with `credentials: true` (`WEB_URL` / `APP_URL`, defaulting to `http://localhost:3000`).
-- **Global Filter**: `HttpExceptionFilter`
-- **Global Guard**: `PermissionsGuard`
-- **Global Interceptor**: `AuditInterceptor`
+## Backend architecture
 
-### Cross-Cutting Infrastructure (`backend/src/common/`)
-- **`HttpExceptionFilter`** (`common/filters/http-exception.filter.ts`): Normalizes all thrown errors into a consistent JSON envelope `{ error: { code, message, fields? } }`. Handles:
-  - `ZodError` -> `400 VALIDATION_ERROR` with field-level error arrays
-  - `HttpException` -> mapped status code & message
-  - `Prisma.PrismaClientKnownRequestError` -> `P2002` (`409 UNIQUE_VIOLATION`), `P2025` (`404 NOT_FOUND`), `P2003` (`400 FOREIGN_KEY_VIOLATION`)
-- **`PermissionsGuard`** (`common/guards/permissions.guard.ts`):
-  1. Allows routes decorated with `@Public()`.
-  2. Reads `nsbm_session` cookie and validates the session via `AuthService.validateSession()`, attaching `request.user` (`AuthenticatedUser`).
-  3. On mutating HTTP methods (`POST`, `PATCH`, `PUT`, `DELETE`), verifies `x-csrf-token` against `AuthService.generateCsrfToken(sessionToken)` when provided.
-  4. Grants full access to `SUPER_ADMIN`.
-  5. Enforces `@RequirePermission(code)` metadata against `request.user.permissions`.
-- **`AuditInterceptor`** (`common/interceptors/audit.interceptor.ts`): Intercepts successful mutating HTTP requests (`POST`, `PATCH`, `PUT`, `DELETE`) and writes an `AuditLog` record (`actorId`, `action`, `entityType`, `entityId`, sanitized `after` payload with sensitive keys such as `password`, `passwordHash`, `mfaSecret`, `token`, `sessionToken`, `csrfToken`, `mfaCode` redacted, and normalized `ipAddress`).
+The backend runs on NestJS 10, Express, Prisma Client 5, Argon2, `otplib` for TOTP MFA, `cookie-parser`, and Zod.
 
-### Auth & MFA (`backend/src/modules/auth/`)
-- Passwords hashed/verified with **Argon2**.
-- Sessions stored in PostgreSQL (`sessions` table) using SHA-256 `token_hash`; issued as `HttpOnly`, `SameSite=Strict` cookies (`nsbm_session`), paired with an HMAC-SHA256 CSRF token (`nsbm_csrf` cookie + `x-csrf-token` header).
-- **TOTP MFA** via `otplib` (`authenticator`), required for `MFA_REQUIRED_ROLES` (`SUPER_ADMIN`, `HEAD_OF_EXAMINATIONS`) or users with `mfa_required = true`.
+### Request pipeline (`backend/src/main.ts`)
 
-### Domain Modules (`backend/src/modules/`)
-Registered in `AppModule` (alongside `ConfigModule.forRoot({ isGlobal: true })` and `PrismaModule`):
-- **Identity & Admin**: `auth`, `users`, `audit`, `settings`
-- **Academic**: `university`, `students`, `lecturers`, `courses`
-- **Examinations**: `halls`, `schedule`, `registration`, `papers`, `conduct`
-- **Grading & Outcomes**: `grading`, `results`, `appeals`, `documents`, `reports`, `notifications`
+- Global prefix: `api/v1`.
+- CORS enabled with `credentials: true` for `http://localhost:5173`, `http://localhost:3000`, and `WEB_URL` or `APP_URL`.
+- Global `HttpExceptionFilter` normalizes `ZodError` (`400 VALIDATION_ERROR`), `HttpException`, and Prisma errors (`P2002`, `P2025`, `P2003`) into `{ error: { code, message, fields? } }`.
+- Global `PermissionsGuard` skips `@Public()` routes, validates the `nsbm_session` cookie via `AuthService.validateSession()`, checks `x-csrf-token` on mutating requests, grants `SUPER_ADMIN` access, and enforces `@RequirePermission(code)`.
+- Global `AuditInterceptor` records `POST`, `PATCH`, `PUT`, and `DELETE` requests to `audit_logs` with `password`, `passwordHash`, `mfaSecret`, `token`, `sessionToken`, `csrfToken`, and `mfaCode` redacted.
 
----
+### Auth and MFA (`backend/src/modules/auth/`)
 
-## 4. Database Architecture
+- Passwords hash and verify with Argon2. Five failed logins lock the account for 15 minutes.
+- Sessions store a SHA-256 `token_hash` in PostgreSQL (`sessions`), issued via an `HttpOnly`, `SameSite=Strict` `nsbm_session` cookie paired with `nsbm_csrf` and `x-csrf-token`.
+- TOTP MFA via `otplib` applies when `ENFORCE_MFA=true` for `SUPER_ADMIN`, `HEAD_OF_EXAMINATIONS`, or accounts with `mfa_required = true`.
 
-**Engine:** PostgreSQL 16 (`postgres:16-alpine`), managed with **Prisma** (`database/prisma/schema.prisma`) and raw SQL migrations (`database/prisma/migrations/0001_init/migration.sql`).
+### Domain modules (`backend/src/modules/`)
 
-### Extensions & Schema Scope
-- Extensions enabled: `pgcrypto` (`gen_random_uuid()`) and `btree_gist` (for range exclusion constraints).
-- **61 Prisma models** spanning:
-  - Auth & RBAC: `User`, `Session`, `PasswordResetToken`, `Role`, `Permission`, `RolePermission`, `UserRole`
-  - Academic structure & people: `Faculty`, `Department`, `Programme`, `AcademicYear`, `Semester`, `Student`, `Lecturer`, `Course`, `CoursePrerequisite`, `CourseOffering`, `StudentEnrollment`, `AttendanceRecord`
-  - Examinations & conduct: `ExamSession`, `ExamSchedule`, `Hall`, `HallAllocation`, `ExamRegistration`, `EligibilityRecord`, `AdmissionCard`, `SeatingAllocation`, `InvigilatorAssignment`, `ExamAttendance`, `ExamIncident`
-  - Question papers: `QuestionPaper`, `QuestionPaperVersion`, `PaperReview`, `PaperApproval`, `PrintAuthorisation`
-  - Grading, results & appeals: `GradeScale`, `GradeScaleEntry`, `Mark`, `GradeSheet`, `GradeSheetRow`, `GradeVerification`, `GradeApproval`, `GradeCorrection`, `Result`, `GpaCalculation`, `ClassRankSnapshot`, `ResultPublication`, `PublicationChecklistItem`, `ResultAppeal`, `AppealAttachment`, `AppealAssignment`, `AppealInfoRequest`, `AppealDecision`
-  - Documents, notifications & system: `TranscriptRequest`, `Transcript`, `Certificate`, `PastPaper`, `Notification`, `NotificationQueue`, `AuditLog`, `SystemSetting`
+`AppModule` imports `ConfigModule`, `PrismaModule`, and 16 domain modules:
 
-### Exclusion Constraints (`EXCLUDE USING gist`)
-1. `academic_years_no_overlap`: Prevents overlapping active academic year date ranges (`daterange("start_date", "end_date", '[]') WITH && WHERE ("deleted_at" IS NULL)`).
-2. `hall_allocations_no_overlap`: Prevents double-booking a hall across overlapping exam time windows (`"hall_id" WITH =, tstzrange("starts_at", "ends_at", '[)') WITH && WHERE ("deleted_at" IS NULL)`).
-3. `grade_scales_no_overlap`: Prevents overlapping effective date ranges for grade scales sharing the same `name`.
+- Identity and admin: `auth`, `users`, `audit`, `settings`
+- Academic: `university`, `students`, `lecturers`, `courses`
+- Examinations: `halls`, `schedule`, `registration`, `papers`, `conduct`
+- Grading and outcomes: `grading`, `results`, `appeals`, `documents`, `reports`, `notifications`
 
-### Partial Unique Indexes
-Active-record uniqueness is enforced while supporting soft deletes (`deleted_at IS NULL`) and cancellations:
-- `users_email_active_uq` (`lower(email) WHERE deleted_at IS NULL`)
-- `faculties_code_active_uq`, `departments_code_active_uq`, `programmes_code_active_uq`, `courses_code_active_uq`
-- `students_registration_no_active_uq`, `lecturers_staff_no_active_uq`
-- `exam_registrations_active_uq` (`WHERE status <> 'cancelled' AND deleted_at IS NULL`)
-- `admission_cards_active_uq` (`WHERE revoked_at IS NULL AND deleted_at IS NULL`)
+## Database architecture
 
-### PL/pgSQL Triggers
-1. `trg_hall_allocations_capacity` (`check_hall_allocation_capacity()`): Ensures `hall_allocations.allocated_capacity` does not exceed `halls.capacity` and the hall is not soft-deleted.
-2. `trg_seating_allocations_capacity` (`check_seating_allocation_capacity()`): Ensures seating assignments for a `(exam_schedule_id, hall_id)` do not exceed the hall's `allocated_capacity`.
-3. `trg_grade_sheet_rows_immutable` (`prevent_locked_grade_sheet_row_mutation()`): Blocks `INSERT`, `UPDATE`, or `DELETE` on `grade_sheet_rows` once the parent `grade_sheets.status` is `'approved'` or `'locked'`.
+PostgreSQL 16+ runs with Prisma (`database/prisma/schema.prisma`, 61 models) and SQL migration `database/prisma/migrations/0001_init/migration.sql`.
+
+### Extensions and constraints
+
+- Extensions: `pgcrypto` (`gen_random_uuid()`) and `btree_gist`.
+- Exclusion constraints (`EXCLUDE USING gist`): `academic_years_no_overlap`, `hall_allocations_no_overlap`, and `grade_scales_no_overlap`.
+- Partial unique indexes (`WHERE deleted_at IS NULL`) on `users.email`, `faculties.code`, `departments.code`, `programmes.code`, `courses.code`, `students.registration_no`, `lecturers.staff_no`, `exam_registrations` (non-cancelled), and `admission_cards` (non-revoked).
+- PL/pgSQL triggers: `trg_hall_allocations_capacity`, `trg_seating_allocations_capacity`, and `trg_grade_sheet_rows_immutable` (blocks mutations when parent `grade_sheets.status` is `approved` or `locked`).
 
 ### Seed (`database/prisma/seed.ts`)
-Seeds the 13 roles, 26+ permission codes, `ROLE_PERMISSION_MATRIX` (with `full`, `scoped`, `assigned`, `own` access scopes), and initial baseline data.
 
----
+Seeds 13 roles, 26+ permissions, `ROLE_PERMISSION_MATRIX`, a 4.00 GPA `GradeScale`, default `SystemSetting` records (`attendance.minimum_percent = 75`, `appeal.deadline_days = 14`), sample academic hierarchy, and dev user accounts.
 
-## 5. Shared Contracts, Infrastructure & Commands
+## Shared contracts, infrastructure, and commands
 
-### Shared Contracts (`@nsbm/shared`)
-Exported from `shared/src/index.ts` and consumed by both `@nsbm/frontend` and `@nsbm/backend`:
-- **`constants/roles.ts`**: `ROLES` (13 roles), `MFA_REQUIRED_ROLES` (`SUPER_ADMIN`, `HEAD_OF_EXAMINATIONS`), `SCOPE_TYPES` (`university`, `faculty`, `department`, `programme`).
-- **`constants/permissions.ts`**: `PERMISSIONS` map and `ALL_PERMISSIONS` array.
-- **`schemas/common.ts`**: Shared Zod schemas (`uuid`, `isoDate`, `paginationSchema`, `loginSchema`, `mfaVerifySchema`, `passwordSchema`, `roleAssignmentSchema`, `createUserSchema`, `updateUserSchema`, and academic structure CRUD schemas).
+### Shared contracts (`@nsbm/shared`)
 
-### Infrastructure (`docker-compose.yml` & `infrastructure/`)
-- **Core services (always on in Compose)**:
-  - `postgres` (`postgres:16-alpine`, port `5432`, mounts `infrastructure/postgres/init.sql`)
-  - `redis` (`redis:7-alpine`, port `6379`, mounts `infrastructure/redis/redis.conf`)
-  - `minio` (`minio/minio`, S3 API `9000`, console `9001`, bucket `nsbm-erp-private`)
-  - `mailpit` (`axllent/mailpit`, SMTP `1025`, web UI `8025`)
-- **App profile (`--profile app`)**:
-  - `backend` (built from `infrastructure/docker/Dockerfile.backend`, port `3001`, mounts `./storage:/app/storage`)
-  - `frontend` (built from `infrastructure/docker/Dockerfile.frontend`, served via Nginx)
-  - `nginx` (`nginx:1.27-alpine`, port `80`, `infrastructure/nginx/nginx.conf` routing `/api` -> `backend:3001`, `/` -> `frontend:80`, and `/healthz`)
+- `shared/src/constants/roles.ts`: `ROLES` (13 roles), `MFA_REQUIRED_ROLES`, and `SCOPE_TYPES` (`university`, `faculty`, `department`, `programme`).
+- `shared/src/constants/permissions.ts`: `PERMISSIONS` map and `ALL_PERMISSIONS` list.
+- `shared/src/schemas/common.ts`: Shared Zod schemas for auth, pagination, users, and academic entities.
 
-### CI Pipeline (`.github/workflows/ci.yml`)
-Runs on pushes and PRs to `main` and `develop` on `ubuntu-latest` with Node.js 22:
-`npm ci` -> `npx prisma generate --schema=database/prisma/schema.prisma` -> `npm run typecheck` -> `npm run lint` -> `npm run test` -> `npm run build`.
+### Infrastructure (`docker-compose.yml` and `infrastructure/`)
 
-### Dev, Test, Build & Database Commands
+- Core Compose services: `postgres` (port `5432`), `redis` (port `6379`), `minio` (ports `9000` and `9001`), and `mailpit` (SMTP `1025`, UI `8025`).
+- App Compose profile (`--profile app`): `backend` (`Dockerfile.backend`, port `3001`), `frontend` (`Dockerfile.frontend`), and `nginx` (`nginx.conf`, port `80`).
+- CI (`.github/workflows/ci.yml`): runs `npm ci`, `prisma generate`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` on Node 22.
+
+### Commands
 
 ```bash
-# Install dependencies (from repo root)
+# Install dependencies
 npm ci
 
 # Generate Prisma client
 npx prisma generate --schema=database/prisma/schema.prisma
 
-# Start local backing services (Postgres, Redis, MinIO, Mailpit)
+# Build shared package (required before running backend in Node)
+npm run build --workspace=@nsbm/shared
+
+# Start local services (Postgres, Redis, MinIO, Mailpit)
 docker compose up -d
 
-# Start full containerized stack including Nginx, frontend & backend
-docker compose --profile app up -d --build
-
-# Database migrations & seed
-npm run db:migrate          # prisma migrate deploy --schema=database/prisma/schema.prisma
-npm run db:seed             # runs backend seed script (database/prisma/seed.ts)
+# Database migrations and seed
+npm run db:migrate
+npm run db:seed
 
 # Development servers
-npm run dev                 # all workspaces
-npm run dev:api             # NestJS watch mode (@nsbm/backend, port 3001)
-npm run dev:web             # Vite dev server (@nsbm/frontend, port 5173)
+npm run dev:api             # NestJS watch mode on port 3001
+npm run dev:web             # Vite dev server on port 5173
 
-# Verification & build
-npm run typecheck           # tsc --noEmit across workspaces
-npm run lint                # ESLint across workspaces
-npm run test                # Jest in @nsbm/backend (jest --config test/jest.config.js)
-npm run build               # Build all workspaces
+# Verification and build
+npm run typecheck
+npm run lint
+npm run test
+npm run build
 ```

@@ -12,6 +12,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -20,7 +21,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { getFacultyTheme } from '@/lib/faculty-theme';
 import { cn } from '@/lib/utils';
+import { useFacultyTheme } from '@/lib/faculty-theme-context';
 import type { DashboardAnalyticsResponse } from '../types/analytics.types';
 import { ChartCard } from './ChartCard';
 import { EChartBox } from './EChartBox';
@@ -41,15 +44,6 @@ interface ChartSectionProps {
   onMoveWidget?: (id: string, direction: 'up' | 'down') => void;
   onToggleWidgetWidth?: (id: string) => void;
 }
-
-const EXEC_COLORS = [
-  '#163B65',
-  '#2563EB',
-  '#16A36A',
-  '#E9A23B',
-  '#7C3AED',
-  '#DC5555',
-];
 
 const TAB_DEFAULT_WIDGETS: Record<StandardChartTab, string[]> = {
   overview: [
@@ -137,13 +131,57 @@ function useLocalWidgetLayout(storageKey: string, defaultIds: string[]) {
 
 export function StandardChartsGrid({
   data,
-  theme = 'light',
+  theme,
   tab = 'overview',
   onCrossFilter,
   layoutState: externalLayout,
   onMoveWidget: externalMove,
   onToggleWidgetWidth: externalToggleWidth,
 }: ChartSectionProps) {
+  const { theme: facultyTheme, colorMode } = useFacultyTheme();
+  const effectiveMode = theme ?? colorMode;
+  const isDark = effectiveMode === 'dark';
+
+  const chartColors = React.useMemo(
+    () => [
+      facultyTheme.primary,
+      facultyTheme.secondary,
+      '#16A36A',
+      '#E9A23B',
+      facultyTheme.dark,
+      '#DC5555',
+    ],
+    [facultyTheme],
+  );
+
+  const gridStroke = isDark ? '#334155' : '#E7ECF2';
+  const axisLabelColor = isDark ? '#94A3B8' : '#718096';
+  const cardBorderColor = isDark ? '#0F172A' : '#FFFFFF';
+
+  const echartsTooltipStyle = React.useMemo(
+    () => ({
+      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+      borderColor: isDark ? '#334155' : '#E7ECF2',
+      textStyle: { color: isDark ? '#F1F5F9' : '#172B4D', fontSize: 12 },
+    }),
+    [isDark],
+  );
+
+  const rechartsTooltipProps = React.useMemo(
+    () => ({
+      contentStyle: {
+        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+        borderColor: isDark ? '#334155' : '#E7ECF2',
+        borderRadius: '8px',
+        color: isDark ? '#F1F5F9' : '#172B4D',
+        fontSize: '12px',
+      },
+      itemStyle: { color: isDark ? '#E2E8F0' : '#172B4D' },
+      labelStyle: { color: isDark ? '#94A3B8' : '#718096', fontWeight: 600 },
+    }),
+    [isDark],
+  );
+
   const defaultIds = TAB_DEFAULT_WIDGETS[tab];
   const local = useLocalWidgetLayout(`nsbm_std_layout_${tab}_v1`, defaultIds);
 
@@ -162,56 +200,56 @@ export function StandardChartsGrid({
 
   const gradeDonutOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-      legend: { bottom: 0, type: 'scroll', textStyle: { color: '#718096', fontSize: 11 } },
+      tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', ...echartsTooltipStyle },
+      legend: { bottom: 0, type: 'scroll', textStyle: { color: axisLabelColor, fontSize: 11 } },
       series: [
         {
           name: 'Grade Distribution',
           type: 'pie',
           radius: ['48%', '74%'],
           center: ['50%', '43%'],
-          itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+          itemStyle: { borderColor: cardBorderColor, borderWidth: 2 },
           label: { show: false },
           data: data.gradeDistribution.map((g, idx) => ({
             name: g.grade,
             value: g.count,
-            itemStyle: { color: EXEC_COLORS[idx % EXEC_COLORS.length] },
+            itemStyle: { color: chartColors[idx % chartColors.length] },
           })),
         },
       ],
     }),
-    [data.gradeDistribution],
+    [data.gradeDistribution, chartColors, axisLabelColor, cardBorderColor, echartsTooltipStyle],
   );
 
   const gradeBarOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: 'axis', ...echartsTooltipStyle },
       grid: { left: 40, right: 16, top: 20, bottom: 32 },
       xAxis: {
         type: 'category',
         data: data.gradeDistribution.map((g) => g.grade),
-        axisLabel: { color: '#718096', fontSize: 11 },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#718096', fontSize: 11 },
-        splitLine: { lineStyle: { color: '#E7ECF2' } },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: gridStroke } },
       },
       series: [
         {
           name: 'Students',
           type: 'bar',
           data: data.gradeDistribution.map((g) => g.count),
-          itemStyle: { color: '#163B65', borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: facultyTheme.primary, borderRadius: [4, 4, 0, 0] },
         },
       ],
     }),
-    [data.gradeDistribution],
+    [data.gradeDistribution, facultyTheme.primary, axisLabelColor, gridStroke, echartsTooltipStyle],
   );
 
   const funnelOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { trigger: 'item', formatter: '{b}: {c}' },
+      tooltip: { trigger: 'item', formatter: '{b}: {c}', ...echartsTooltipStyle },
       series: [
         {
           name: 'Registration Funnel',
@@ -225,34 +263,34 @@ export function StandardChartsGrid({
           data: data.registrationFunnel.map((item, idx) => ({
             name: item.stage,
             value: item.count,
-            itemStyle: { color: EXEC_COLORS[idx % EXEC_COLORS.length] },
+            itemStyle: { color: chartColors[idx % chartColors.length] },
           })),
         },
       ],
     }),
-    [data.registrationFunnel],
+    [data.registrationFunnel, chartColors, echartsTooltipStyle],
   );
 
   const appealsDonutOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-      legend: { bottom: 0, type: 'scroll', textStyle: { color: '#718096', fontSize: 11 } },
+      tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', ...echartsTooltipStyle },
+      legend: { bottom: 0, type: 'scroll', textStyle: { color: axisLabelColor, fontSize: 11 } },
       series: [
         {
           name: 'Appeals',
           type: 'pie',
           radius: ['48%', '74%'],
           center: ['50%', '43%'],
-          itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+          itemStyle: { borderColor: cardBorderColor, borderWidth: 2 },
           data: data.appealsSummary.map((a, idx) => ({
             name: a.status.replace(/_/g, ' '),
             value: a.count,
-            itemStyle: { color: EXEC_COLORS[idx % EXEC_COLORS.length] },
+            itemStyle: { color: chartColors[idx % chartColors.length] },
           })),
         },
       ],
     }),
-    [data.appealsSummary],
+    [data.appealsSummary, chartColors, axisLabelColor, cardBorderColor, echartsTooltipStyle],
   );
 
   const operationalProgressItems = React.useMemo(() => {
@@ -277,13 +315,13 @@ export function StandardChartsGrid({
         label: 'Student Registration Coverage',
         value: Math.min(100, (data.kpis.registeredStudents / totalStudents) * 100),
         detail: `${data.kpis.registeredStudents} / ${data.kpis.totalStudents}`,
-        color: '#163B65',
+        color: facultyTheme.primary,
       },
       {
         label: 'Question Paper Approval Progress',
         value: Math.min(100, (approvedPapers / totalPapers) * 100),
         detail: `${approvedPapers} / ${totalPapers} papers`,
-        color: '#2563EB',
+        color: facultyTheme.secondary,
       },
       {
         label: 'Grade Verification & Publication',
@@ -298,19 +336,19 @@ export function StandardChartsGrid({
         color: '#E9A23B',
       },
     ];
-  }, [data]);
+  }, [data, facultyTheme.primary, facultyTheme.secondary]);
 
   const renderLayoutActions = (id: string, index: number, total: number) => {
     const isFull = widths[id] === 'full';
     return (
-      <div className="mr-1 flex items-center gap-0.5 border-r border-[#E7ECF2] pr-1.5">
+      <div className="mr-1 flex items-center gap-0.5 border-r border-border pr-1.5">
         <button
           type="button"
           onClick={() => moveWidget(id, 'up')}
           disabled={index === 0}
           title="Move widget up"
           aria-label="Move widget up"
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-secondary hover:bg-surface hover:text-ink-primary disabled:opacity-30"
         >
           <ArrowUp className="h-3 w-3" aria-hidden="true" />
         </button>
@@ -320,7 +358,7 @@ export function StandardChartsGrid({
           disabled={index === total - 1}
           title="Move widget down"
           aria-label="Move widget down"
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-secondary hover:bg-surface hover:text-ink-primary disabled:opacity-30"
         >
           <ArrowDown className="h-3 w-3" aria-hidden="true" />
         </button>
@@ -329,7 +367,7 @@ export function StandardChartsGrid({
           onClick={() => toggleWidth(id)}
           title={isFull ? 'Switch to half width' : 'Switch to full width'}
           aria-label={isFull ? 'Switch to half width' : 'Switch to full width'}
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-secondary hover:bg-surface hover:text-ink-primary"
         >
           {isFull ? (
             <Minimize className="h-3 w-3" aria-hidden="true" />
@@ -368,35 +406,35 @@ export function StandardChartsGrid({
                 <ResponsiveContainer width="100%" height="100%">
                   {trendChartType === 'bar' ? (
                     <BarChart data={data.semesterTrends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: '#718096' }} />
-                      <YAxis tick={{ fontSize: 11, fill: '#718096' }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <YAxis tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <Tooltip {...rechartsTooltipProps} />
                       <Legend />
-                      <Bar dataKey="records" name="Registrations / Records" fill="#163B65" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="exams" name="Examinations" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="records" name="Registrations / Records" fill={facultyTheme.primary} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="exams" name="Examinations" fill={facultyTheme.secondary} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   ) : trendChartType === 'line' ? (
                     <LineChart data={data.semesterTrends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: '#718096' }} />
-                      <YAxis yAxisId="left" domain={[0, 4]} tick={{ fontSize: 11, fill: '#718096' }} />
-                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#718096' }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <YAxis yAxisId="left" domain={[0, 4]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <Tooltip {...rechartsTooltipProps} />
                       <Legend />
-                      <Line yAxisId="left" type="monotone" dataKey="avgGpa" name="Avg GPA" stroke="#163B65" strokeWidth={2} dot={{ r: 3 }} />
-                      <Line yAxisId="right" type="monotone" dataKey="exams" name="Examinations" stroke="#2563EB" strokeWidth={2} dot={{ r: 3 }} />
+                      <Line yAxisId="left" type="monotone" dataKey="avgGpa" name="Avg GPA" stroke={facultyTheme.primary} strokeWidth={2} dot={{ r: 3 }} />
+                      <Line yAxisId="right" type="monotone" dataKey="exams" name="Examinations" stroke={facultyTheme.secondary} strokeWidth={2} dot={{ r: 3 }} />
                     </LineChart>
                   ) : (
                     <AreaChart data={data.semesterTrends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: '#718096' }} />
-                      <YAxis yAxisId="left" domain={[0, 4]} tick={{ fontSize: 11, fill: '#718096' }} />
-                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#718096' }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <YAxis yAxisId="left" domain={[0, 4]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                      <Tooltip {...rechartsTooltipProps} />
                       <Legend />
-                      <Area yAxisId="left" type="monotone" dataKey="avgGpa" name="Avg GPA" stroke="#163B65" fill="#163B65" fillOpacity={0.14} />
-                      <Area yAxisId="right" type="monotone" dataKey="exams" name="Examinations" stroke="#2563EB" fill="#2563EB" fillOpacity={0.14} />
+                      <Area yAxisId="left" type="monotone" dataKey="avgGpa" name="Avg GPA" stroke={facultyTheme.primary} fill={facultyTheme.primary} fillOpacity={0.14} />
+                      <Area yAxisId="right" type="monotone" dataKey="exams" name="Examinations" stroke={facultyTheme.secondary} fill={facultyTheme.secondary} fillOpacity={0.14} />
                     </AreaChart>
                   )}
                 </ResponsiveContainer>
@@ -426,7 +464,7 @@ export function StandardChartsGrid({
               <EChartBox
                 option={gradeChartType === 'donut' ? gradeDonutOption : gradeBarOption}
                 height={isFullscreen ? 440 : 260}
-                theme={theme}
+                theme={effectiveMode}
                 onChartClick={(p) => {
                   if (typeof p.name === 'string') {
                     onCrossFilter?.('gradeCategory', p.name);
@@ -459,13 +497,25 @@ export function StandardChartsGrid({
                       if (match) onCrossFilter?.('facultyId', match.facultyId);
                     }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                    <XAxis dataKey="code" tick={{ fontSize: 11, fill: '#718096' }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#718096' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                    <XAxis dataKey="code" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <Tooltip {...rechartsTooltipProps} />
                     <Legend />
-                    <Bar dataKey="passRate" name="Pass %" fill="#163B65" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="attendanceRate" name="Attendance %" fill="#16A36A" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="passRate" name="Pass %" fill="#2563EB" radius={[4, 4, 0, 0]}>
+                      {data.facultyPerformance.map((entry) => (
+                        <Cell
+                          key={entry.facultyId || entry.code}
+                          fill={getFacultyTheme(entry.code).primary}
+                        />
+                      ))}
+                    </Bar>
+                    <Bar
+                      dataKey="attendanceRate"
+                      name="Attendance %"
+                      fill={isDark ? '#64748B' : '#94A3B8'}
+                      radius={[4, 4, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -488,7 +538,7 @@ export function StandardChartsGrid({
               <EChartBox
                 option={funnelOption}
                 height={isFullscreen ? 440 : 260}
-                theme={theme}
+                theme={effectiveMode}
               />
             )}
           </ChartCard>
@@ -509,17 +559,17 @@ export function StandardChartsGrid({
               <div style={{ height: isFullscreen ? 440 : 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={data.semesterTrends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                    <XAxis dataKey="semester" tick={{ fontSize: 11, fill: '#718096' }} />
-                    <YAxis domain={[0, 4]} tick={{ fontSize: 11, fill: '#718096' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                    <XAxis dataKey="semester" tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <YAxis domain={[0, 4]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <Tooltip {...rechartsTooltipProps} />
                     <Legend />
                     <Area
                       type="monotone"
                       dataKey="avgGpa"
                       name="Average GPA"
-                      stroke="#163B65"
-                      fill="#2563EB"
+                      stroke={facultyTheme.primary}
+                      fill={facultyTheme.secondary}
                       fillOpacity={0.14}
                     />
                   </AreaChart>
@@ -544,12 +594,12 @@ export function StandardChartsGrid({
               <div style={{ height: isFullscreen ? 440 : 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.departmentPerformance.slice(0, 10)}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                    <XAxis dataKey="departmentName" tick={{ fontSize: 10, fill: '#718096' }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#718096' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                    <XAxis dataKey="departmentName" tick={{ fontSize: 10, fill: axisLabelColor }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <Tooltip {...rechartsTooltipProps} />
                     <Legend />
-                    <Bar dataKey="avgMark" name="Avg Mark" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="avgMark" name="Avg Mark" fill={facultyTheme.secondary} radius={[4, 4, 0, 0]} />
                     <Bar dataKey="passRate" name="Pass %" fill="#16A36A" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -577,14 +627,14 @@ export function StandardChartsGrid({
                 {operationalProgressItems.map((item) => (
                   <div key={item.label} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-medium text-[#172B4D]">
+                      <span className="font-medium text-[#172B4D] dark:text-slate-100">
                         {item.label}
                       </span>
-                      <span className="tabular-nums text-[#718096]">
+                      <span className="tabular-nums text-[#718096] dark:text-slate-400">
                         {item.detail} ({item.value.toFixed(1)}%)
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F5F7FA]">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F5F7FA] dark:bg-slate-800">
                       <div
                         className="h-full rounded-full transition-[width] duration-300"
                         style={{
@@ -615,7 +665,7 @@ export function StandardChartsGrid({
               <EChartBox
                 option={appealsDonutOption}
                 height={isFullscreen ? 440 : 260}
-                theme={theme}
+                theme={effectiveMode}
               />
             )}
           </ChartCard>
@@ -636,14 +686,14 @@ export function StandardChartsGrid({
               <div style={{ height: isFullscreen ? 440 : 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.hallUtilization.slice(0, 8)}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E7ECF2" />
-                    <XAxis dataKey="hallName" tick={{ fontSize: 10, fill: '#718096' }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#718096' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                    <XAxis dataKey="hallName" tick={{ fontSize: 10, fill: axisLabelColor }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: axisLabelColor }} />
+                    <Tooltip {...rechartsTooltipProps} />
                     <Bar
                       dataKey="utilizationPercent"
                       name="Utilization %"
-                      fill="#163B65"
+                      fill={facultyTheme.primary}
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>

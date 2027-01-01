@@ -7,6 +7,7 @@ import {
   Minimize,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useFacultyTheme } from '@/lib/faculty-theme-context';
 import type { DashboardAnalyticsResponse } from '../types/analytics.types';
 import { ChartCard } from './ChartCard';
 import { EChartBox } from './EChartBox';
@@ -19,15 +20,6 @@ interface AdvancedChartsProps {
   onMoveWidget?: (id: string, direction: 'up' | 'down') => void;
   onToggleWidgetWidth?: (id: string) => void;
 }
-
-const EXEC_COLORS = [
-  '#163B65',
-  '#2563EB',
-  '#16A36A',
-  '#E9A23B',
-  '#7C3AED',
-  '#DC5555',
-];
 
 const DEFAULT_ADVANCED_ORDER = [
   'heatmap',
@@ -112,11 +104,41 @@ function useLocalAdvancedLayout() {
 
 export function AdvancedChartsGrid({
   data,
-  theme = 'light',
+  theme,
   layoutState: externalLayout,
   onMoveWidget: externalMove,
   onToggleWidgetWidth: externalToggleWidth,
 }: AdvancedChartsProps) {
+  const { theme: facultyTheme, colorMode } = useFacultyTheme();
+  const effectiveMode = theme ?? colorMode;
+  const isDark = effectiveMode === 'dark';
+
+  const chartColors = React.useMemo(
+    () => [
+      facultyTheme.primary,
+      facultyTheme.secondary,
+      '#16A36A',
+      '#E9A23B',
+      facultyTheme.dark,
+      '#DC5555',
+    ],
+    [facultyTheme],
+  );
+
+  const gridStroke = isDark ? '#334155' : '#E7ECF2';
+  const axisLabelColor = isDark ? '#94A3B8' : '#718096';
+  const textColor = isDark ? '#F1F5F9' : '#172B4D';
+  const borderColor = isDark ? '#0F172A' : '#FFFFFF';
+
+  const echartsTooltipStyle = React.useMemo(
+    () => ({
+      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+      borderColor: isDark ? '#334155' : '#E7ECF2',
+      textStyle: { color: isDark ? '#F1F5F9' : '#172B4D', fontSize: 12 },
+    }),
+    [isDark],
+  );
+
   const local = useLocalAdvancedLayout();
   const order = externalLayout
     ? [
@@ -139,20 +161,20 @@ export function AdvancedChartsGrid({
       points.push([2, y, h.utilizationPercent]);
     });
     return {
-      tooltip: { position: 'top' },
+      tooltip: { position: 'top', ...echartsTooltipStyle },
       grid: { left: 96, right: 24, top: 16, bottom: 32 },
-      xAxis: { type: 'category', data: metrics, axisLabel: { color: '#718096', fontSize: 11 } },
+      xAxis: { type: 'category', data: metrics, axisLabel: { color: axisLabelColor, fontSize: 11 } },
       yAxis: {
         type: 'category',
         data: halls.map((h) => h.hallName),
-        axisLabel: { color: '#718096', fontSize: 10 },
+        axisLabel: { color: axisLabelColor, fontSize: 10 },
       },
       visualMap: {
         min: 0,
         max: Math.max(100, ...halls.map((h) => h.capacity)),
         calculable: false,
         show: false,
-        inRange: { color: ['#EBF3FB', '#2563EB', '#163B65'] },
+        inRange: { color: [facultyTheme.light, facultyTheme.secondary, facultyTheme.primary] },
       },
       series: [
         {
@@ -162,20 +184,20 @@ export function AdvancedChartsGrid({
         },
       ],
     };
-  }, [data.hallUtilization]);
+  }, [data.hallUtilization, facultyTheme.light, facultyTheme.secondary, facultyTheme.primary, axisLabelColor, echartsTooltipStyle]);
 
   // 2. Treemap (Department Graded Volume)
   const treemapOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { formatter: '{b}: {c} graded rows' },
-      color: EXEC_COLORS,
+      tooltip: { formatter: '{b}: {c} graded rows', ...echartsTooltipStyle },
+      color: chartColors,
       series: [
         {
           type: 'treemap',
           roam: false,
           nodeClick: false,
           breadcrumb: { show: false },
-          itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+          itemStyle: { borderColor, borderWidth: 2 },
           data: data.departmentPerformance.map((d) => ({
             name: d.departmentName,
             value: Math.max(1, d.rowsCount),
@@ -183,7 +205,7 @@ export function AdvancedChartsGrid({
         },
       ],
     }),
-    [data.departmentPerformance],
+    [data.departmentPerformance, chartColors, borderColor, echartsTooltipStyle],
   );
 
   // 3. Waterfall (Question Paper Pipeline)
@@ -197,17 +219,17 @@ export function AdvancedChartsGrid({
       return prev;
     });
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: 'axis', ...echartsTooltipStyle },
       grid: { left: 40, right: 20, top: 20, bottom: 44 },
       xAxis: {
         type: 'category',
         data: stages.map((s) => s.status.replace(/_/g, ' ')),
-        axisLabel: { rotate: 18, fontSize: 11, color: '#718096' },
+        axisLabel: { rotate: 18, fontSize: 11, color: axisLabelColor },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#718096', fontSize: 11 },
-        splitLine: { lineStyle: { color: '#E7ECF2' } },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: gridStroke } },
       },
       series: [
         {
@@ -220,12 +242,12 @@ export function AdvancedChartsGrid({
           name: 'Papers',
           type: 'bar',
           stack: 'total',
-          itemStyle: { color: '#163B65', borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: facultyTheme.primary, borderRadius: [4, 4, 0, 0] },
           data: values,
         },
       ],
     };
-  }, [data.paperPipeline]);
+  }, [data.paperPipeline, facultyTheme.primary, axisLabelColor, gridStroke, echartsTooltipStyle]);
 
   // 4. Gauge (University Pass Rate)
   const gaugeOption = React.useMemo<EChartsOption>(
@@ -238,33 +260,42 @@ export function AdvancedChartsGrid({
           min: 0,
           max: 100,
           progress: { show: true, width: 14, itemStyle: { color: '#16A36A' } },
-          axisLine: { lineStyle: { width: 14, color: [[1, '#E7ECF2']] } },
+          axisLine: { lineStyle: { width: 14, color: [[1, gridStroke]] } },
           axisTick: { show: false },
-          splitLine: { length: 8, lineStyle: { width: 2, color: '#CBD5E1' } },
-          axisLabel: { distance: 18, fontSize: 10, color: '#718096' },
+          splitLine: { length: 8, lineStyle: { width: 2, color: isDark ? '#475569' : '#CBD5E1' } },
+          axisLabel: { distance: 18, fontSize: 10, color: axisLabelColor },
           detail: {
             valueAnimation: false,
             formatter: '{value}%',
             fontSize: 22,
-            color: '#172B4D',
+            color: textColor,
             offsetCenter: [0, '35%'],
           },
           data: [{ value: data.kpis.passRate, name: 'Pass Rate' }],
         },
       ],
     }),
-    [data.kpis.passRate],
+    [data.kpis.passRate, gridStroke, isDark, axisLabelColor, textColor],
   );
 
   // 5. Radar (Multi-Metric Faculty Comparison)
   const radarOption = React.useMemo<EChartsOption>(() => {
     const facs = data.facultyPerformance.slice(0, 6);
     return {
-      tooltip: {},
-      legend: { bottom: 0, type: 'scroll', textStyle: { color: '#718096', fontSize: 11 } },
+      tooltip: { ...echartsTooltipStyle },
+      legend: { bottom: 0, type: 'scroll', textStyle: { color: axisLabelColor, fontSize: 11 } },
       radar: {
         radius: '60%',
         center: ['50%', '44%'],
+        axisName: { color: axisLabelColor },
+        splitLine: { lineStyle: { color: gridStroke } },
+        splitArea: {
+          areaStyle: {
+            color: isDark
+              ? ['rgba(30,41,59,0.4)', 'rgba(15,23,42,0.4)']
+              : ['rgba(248,250,252,0.8)', 'rgba(255,255,255,0.8)'],
+          },
+        },
         indicator: [
           { name: 'Pass Rate %', max: 100 },
           { name: 'Attendance %', max: 100 },
@@ -283,23 +314,23 @@ export function AdvancedChartsGrid({
               Number((f.avgGpa * 25).toFixed(1)),
               f.resultsCount,
             ],
-            itemStyle: { color: EXEC_COLORS[idx % EXEC_COLORS.length] },
+            itemStyle: { color: chartColors[idx % chartColors.length] },
           })),
         },
       ],
     };
-  }, [data.facultyPerformance]);
+  }, [data.facultyPerformance, chartColors, axisLabelColor, gridStroke, isDark, echartsTooltipStyle]);
 
   // 6. Sankey (Registration -> Grade -> Result flow)
   const sankeyOption = React.useMemo<EChartsOption>(
     () => ({
-      tooltip: { trigger: 'item' },
-      color: EXEC_COLORS,
+      tooltip: { trigger: 'item', ...echartsTooltipStyle },
+      color: chartColors,
       series: [
         {
           type: 'sankey',
           emphasis: { focus: 'adjacency' },
-          label: { color: '#172B4D', fontSize: 11 },
+          label: { color: textColor, fontSize: 11 },
           data: [
             { name: 'Total Students' },
             { name: 'Eligible' },
@@ -338,7 +369,7 @@ export function AdvancedChartsGrid({
         },
       ],
     }),
-    [data.kpis],
+    [data.kpis, chartColors, textColor, echartsTooltipStyle],
   );
 
   // 7. Scatter (Attendance vs Marks)
@@ -346,6 +377,7 @@ export function AdvancedChartsGrid({
     () => ({
       tooltip: {
         trigger: 'item',
+        ...echartsTooltipStyle,
         formatter: (p: unknown) => {
           const item = p as { data?: [number, number, number, string] };
           const d = item.data;
@@ -356,18 +388,21 @@ export function AdvancedChartsGrid({
       grid: { left: 48, right: 24, top: 24, bottom: 40 },
       xAxis: {
         name: 'Attendance %',
+        nameTextStyle: { color: axisLabelColor },
         type: 'value',
         min: 0,
         max: 100,
-        axisLabel: { color: '#718096', fontSize: 11 },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: gridStroke } },
       },
       yAxis: {
         name: 'Avg Mark',
+        nameTextStyle: { color: axisLabelColor },
         type: 'value',
         min: 0,
         max: 100,
-        axisLabel: { color: '#718096', fontSize: 11 },
-        splitLine: { lineStyle: { color: '#E7ECF2' } },
+        axisLabel: { color: axisLabelColor, fontSize: 11 },
+        splitLine: { lineStyle: { color: gridStroke } },
       },
       series: [
         {
@@ -379,24 +414,24 @@ export function AdvancedChartsGrid({
             c.students,
             c.courseCode,
           ]),
-          itemStyle: { color: '#2563EB', opacity: 0.8 },
+          itemStyle: { color: facultyTheme.secondary, opacity: 0.8 },
         },
       ],
     }),
-    [data.attendanceVsMarks],
+    [data.attendanceVsMarks, facultyTheme.secondary, axisLabelColor, gridStroke, echartsTooltipStyle],
   );
 
   const renderLayoutActions = (id: string, index: number, total: number) => {
     const isFull = widths[id] === 'full';
     return (
-      <div className="mr-1 flex items-center gap-0.5 border-r border-[#E7ECF2] pr-1.5">
+      <div className="mr-1 flex items-center gap-0.5 border-r border-[#E7ECF2] pr-1.5 dark:border-slate-700">
         <button
           type="button"
           onClick={() => moveWidget(id, 'up')}
           disabled={index === 0}
           title="Move widget up"
           aria-label="Move widget up"
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           <ArrowUp className="h-3 w-3" aria-hidden="true" />
         </button>
@@ -406,7 +441,7 @@ export function AdvancedChartsGrid({
           disabled={index === total - 1}
           title="Move widget down"
           aria-label="Move widget down"
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           <ArrowDown className="h-3 w-3" aria-hidden="true" />
         </button>
@@ -415,7 +450,7 @@ export function AdvancedChartsGrid({
           onClick={() => toggleWidth(id)}
           title={isFull ? 'Switch to half width' : 'Switch to full width'}
           aria-label={isFull ? 'Switch to half width' : 'Switch to full width'}
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
+          className="inline-flex h-6 w-6 items-center justify-center rounded text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           {isFull ? (
             <Minimize className="h-3 w-3" aria-hidden="true" />
@@ -443,7 +478,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={heatmapOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={heatmapOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -460,7 +495,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={treemapOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={treemapOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -477,7 +512,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={waterfallOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={waterfallOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -493,7 +528,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={gaugeOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={gaugeOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -510,7 +545,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={radarOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={radarOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -534,7 +569,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={sankeyOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={sankeyOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -551,7 +586,7 @@ export function AdvancedChartsGrid({
             headerActions={actions}
           >
             {({ isFullscreen }) => (
-              <EChartBox option={scatterOption} height={isFullscreen ? 440 : 260} theme={theme} />
+              <EChartBox option={scatterOption} height={isFullscreen ? 440 : 260} theme={effectiveMode} />
             )}
           </ChartCard>
         );
@@ -570,7 +605,7 @@ export function AdvancedChartsGrid({
             {({ isFullscreen }) => (
               <div className={cn('overflow-auto', isFullscreen ? 'max-h-[440px]' : 'max-h-[260px]')}>
                 <table className="w-full border-collapse text-left text-[13px]">
-                  <thead className="sticky top-0 border-b border-[#E7ECF2] bg-[#F5F7FA] text-[#718096]">
+                  <thead className="sticky top-0 border-b border-[#E7ECF2] bg-[#F5F7FA] text-[#718096] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Rank</th>
                       <th className="px-3 py-2 font-semibold">Faculty</th>
@@ -580,27 +615,27 @@ export function AdvancedChartsGrid({
                       <th className="px-3 py-2 text-right font-semibold">Attendance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7ECF2]">
+                  <tbody className="divide-y divide-[#E7ECF2] dark:divide-slate-800">
                     {[...data.facultyPerformance]
                       .sort((a, b) => b.passRate - a.passRate || b.avgGpa - a.avgGpa)
                       .map((row, idx) => (
-                        <tr key={row.facultyId} className="hover:bg-[#F5F7FA]/70">
-                          <td className="px-3 py-2 font-semibold tabular-nums text-[#163B65]">
+                        <tr key={row.facultyId} className="hover:bg-[#F5F7FA]/70 dark:hover:bg-slate-800/50">
+                          <td className="px-3 py-2 font-semibold tabular-nums text-[var(--faculty-primary,#163B65)] dark:text-slate-200">
                             #{idx + 1}
                           </td>
-                          <td className="px-3 py-2 font-medium text-[#172B4D]">
+                          <td className="px-3 py-2 font-medium text-[#172B4D] dark:text-slate-100">
                             {row.facultyName}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D] dark:text-slate-200">
                             {row.resultsCount}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D] dark:text-slate-200">
                             {row.avgGpa.toFixed(2)}
                           </td>
                           <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#16A36A]">
                             {row.passRate.toFixed(1)}%
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#718096]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#718096] dark:text-slate-400">
                             {row.attendanceRate.toFixed(1)}%
                           </td>
                         </tr>
@@ -626,7 +661,7 @@ export function AdvancedChartsGrid({
             {({ isFullscreen }) => (
               <div className={cn('overflow-auto', isFullscreen ? 'max-h-[440px]' : 'max-h-[260px]')}>
                 <table className="w-full border-collapse text-left text-[13px]">
-                  <thead className="sticky top-0 border-b border-[#E7ECF2] bg-[#F5F7FA] text-[#718096]">
+                  <thead className="sticky top-0 border-b border-[#E7ECF2] bg-[#F5F7FA] text-[#718096] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Course</th>
                       <th className="px-3 py-2 text-right font-semibold">Students</th>
@@ -635,24 +670,24 @@ export function AdvancedChartsGrid({
                       <th className="px-3 py-2 text-right font-semibold">Pass Rate</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7ECF2]">
+                  <tbody className="divide-y divide-[#E7ECF2] dark:divide-slate-800">
                     {[...data.attendanceVsMarks]
                       .sort((a, b) => b.passRate - a.passRate)
                       .map((course) => (
-                        <tr key={course.courseCode} className="hover:bg-[#F5F7FA]/70">
-                          <td className="px-3 py-2 font-medium text-[#172B4D]">
+                        <tr key={course.courseCode} className="hover:bg-[#F5F7FA]/70 dark:hover:bg-slate-800/50">
+                          <td className="px-3 py-2 font-medium text-[#172B4D] dark:text-slate-100">
                             {course.courseCode}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D] dark:text-slate-200">
                             {course.students}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#718096]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#718096] dark:text-slate-400">
                             {course.attendanceRate.toFixed(1)}%
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D]">
+                          <td className="px-3 py-2 text-right tabular-nums text-[#172B4D] dark:text-slate-200">
                             {course.avgMark.toFixed(1)}
                           </td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums text-[#163B65]">
+                          <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--faculty-primary,#163B65)] dark:text-slate-200">
                             {course.passRate.toFixed(1)}%
                           </td>
                         </tr>

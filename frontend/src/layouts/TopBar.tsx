@@ -7,10 +7,14 @@ import {
   ChevronRight,
   LogOut,
   Menu,
+  Moon,
   Search,
   Settings,
+  Sun,
 } from 'lucide-react';
+import { FacultySelector } from '@/components/layout/FacultySelector';
 import { useAuth } from '@/lib/auth-context';
+import { useFacultyTheme } from '@/lib/faculty-theme-context';
 import { apiGet, apiPatch } from '@/lib/api-client';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -46,9 +50,19 @@ const ROUTE_LABELS: Record<string, string> = {
   settings: 'Settings',
 };
 
-function getInitials(name?: string | null): string {
-  if (!name) return 'U';
-  const parts = name.trim().split(/\s+/);
+function getDisplayName(fullName?: string | null, email?: string | null): string {
+  if (fullName && fullName.trim()) return fullName.trim();
+  if (email && email.includes('@')) {
+    const local = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+    if (local) return local.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return 'Account';
+}
+
+function getInitials(name?: string | null, email?: string | null): string {
+  const display = getDisplayName(name, email);
+  if (display === 'Account') return 'NS';
+  const parts = display.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
@@ -61,6 +75,7 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { mode, toggleMode } = useFacultyTheme();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
   const [notifOpen, setNotifOpen] = React.useState(false);
@@ -114,50 +129,57 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
     ? user.roles[0].role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
     : 'Staff';
 
-  const initials = getInitials(user?.fullName);
+  const displayName = getDisplayName(user?.fullName, user?.email);
+  const initials = getInitials(user?.fullName, user?.email);
+  // Settings renders its own deep contextual breadcrumb (Dashboard > Settings > Group > Section)
+  const showTopBarBreadcrumb = segments[0] !== 'settings';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-4 border-b border-border bg-card px-4 shadow-card lg:px-6">
-      {/* Left: Mobile menu button + Brand + Breadcrumbs */}
-      <div className="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          aria-label="Open navigation menu"
-          className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary lg:hidden"
-        >
-          <Menu className="h-5 w-5" aria-hidden="true" />
-        </button>
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-4 border-b border-border bg-card pr-4 shadow-card lg:pr-6">
+      {/* Left: Mobile menu button + Brand (aligned to sidebar width) + Breadcrumbs */}
+      <div className="flex min-w-0 items-center">
+        <div className="flex h-16 items-center gap-2 px-4 lg:w-[240px] lg:shrink-0 lg:border-r lg:border-border lg:px-5">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+            className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary lg:hidden"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
 
-        <Link
-          to="/dashboard"
-          className="flex items-center gap-2.5 rounded-control px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-primary font-bold text-white shadow-card">
-            <span className="text-[15px] tracking-tight">N</span>
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-brand-blue"
+          <Link
+            to="/dashboard"
+            className="flex min-w-0 items-center gap-2.5 rounded-control py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <img
+              src="/nsbm-logo.png"
+              alt="NSBM Green University Town"
+              className="h-8 w-auto shrink-0 object-contain dark:rounded dark:bg-white dark:px-1.5 dark:py-0.5"
             />
-          </div>
-          <div className="hidden sm:block leading-tight">
-            <span className="block text-[14px] font-semibold tracking-tight text-ink-primary">
-              NSBM Exam ERP
-            </span>
-            <span className="block text-[11px] font-medium text-ink-secondary">
-              Examinations Division
-            </span>
-          </div>
-        </Link>
+            <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+            <div className="hidden min-w-0 sm:block leading-tight">
+              <span className="block truncate text-[13px] font-semibold tracking-tight text-ink-primary">
+                Exam ERP
+              </span>
+              <span className="block truncate text-[10.5px] font-medium text-ink-secondary">
+                Exams Division
+              </span>
+            </div>
+          </Link>
+        </div>
 
-        {/* Divider + Breadcrumbs */}
-        <div className="hidden xl:flex items-center gap-3 pl-2">
-          <span className="h-5 w-px bg-border" aria-hidden="true" />
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
+        {/* Breadcrumbs (hidden on routes with their own contextual breadcrumb) */}
+        {showTopBarBreadcrumb && (
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden items-center gap-1.5 pl-6 text-[13px] text-ink-secondary xl:flex"
+          >
             <Link to="/dashboard" className="transition-colors hover:text-brand-primary">
-              Home
+              Dashboard
             </Link>
             {segments.map((seg, index) => {
+              if (seg === 'dashboard' && segments.length === 1) return null;
               const href = `/${segments.slice(0, index + 1).join('/')}`;
               const isPastPapers = seg === 'papers' && activeTab === 'past-papers';
               const label = isPastPapers ? 'Past papers' : (ROUTE_LABELS[seg] ?? seg);
@@ -176,17 +198,17 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
               );
             })}
           </nav>
-        </div>
+        )}
       </div>
 
-      {/* Right: Global search + Notifications + Profile */}
-      <div className="flex items-center gap-2.5">
-        <form onSubmit={handleSearchSubmit} className="relative hidden md:block">
+      {/* Right: Global search + Faculty selector + utility icons + Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <form onSubmit={handleSearchSubmit} className="relative hidden lg:block">
           <label htmlFor="global-search" className="sr-only">
             Search students or courses
           </label>
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-secondary"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
           />
           <input
@@ -194,10 +216,26 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search students..."
-            className="h-9 w-60 rounded-control border border-border bg-surface pl-9 pr-3 text-[13px] text-ink-primary placeholder:text-ink-secondary transition-colors focus:border-brand-blue focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/20"
+            placeholder="Search students, courses..."
+            className="h-9 w-56 rounded-control border border-border bg-surface pl-9 pr-3 text-[13px] text-ink-primary placeholder:text-ink-muted transition-colors duration-150 focus:border-brand-blue focus:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/20"
           />
         </form>
+
+        <FacultySelector />
+
+        <button
+          type="button"
+          onClick={toggleMode}
+          aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="flex h-9 w-9 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] items-center justify-center rounded-control text-ink-secondary transition-colors duration-150 hover:bg-surface hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {mode === 'dark' ? (
+            <Sun className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
 
         {/* Notifications */}
         <DropdownMenu.Root open={notifOpen} onOpenChange={setNotifOpen}>
@@ -205,11 +243,11 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
             <button
               type="button"
               aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-              className="relative flex h-9 w-9 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] items-center justify-center rounded-control border border-border bg-card text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary"
+              className="relative flex h-9 w-9 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] items-center justify-center rounded-control text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white ring-2 ring-card">
+                <span className="tabular-nums absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-status-rejected-solid px-1 text-[10px] font-semibold text-white ring-2 ring-card">
                   {unreadCount}
                 </span>
               )}
@@ -278,25 +316,28 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
 
+        {/* Subtle vertical divider before Profile */}
+        <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+
         {/* Profile Menu */}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              className="flex h-9 min-h-[44px] md:min-h-[36px] items-center gap-2.5 rounded-control border border-border bg-card px-2.5 text-left text-ink-primary transition-colors hover:bg-surface"
+              className="flex h-10 min-h-[44px] md:min-h-[40px] items-center gap-2.5 rounded-control px-2 text-left text-ink-primary transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-primary text-[11px] font-semibold text-white">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary text-[11px] font-semibold text-white">
                 {initials}
               </div>
-              <div className="hidden sm:flex items-center gap-2">
-                <span className="max-w-[130px] truncate text-[13px] font-medium text-ink-primary">
-                  {user?.fullName ?? 'Account'}
+              <div className="hidden min-w-0 sm:block leading-tight">
+                <span className="block max-w-[140px] truncate text-[12.5px] font-semibold text-ink-primary">
+                  {displayName}
                 </span>
-                <span className="hidden md:inline-flex items-center rounded-full border border-brand-primary/15 bg-brand-primary-light px-2 py-0.5 text-[11px] font-semibold text-brand-primary">
+                <span className="block truncate text-[11px] text-ink-secondary">
                   {primaryRole}
                 </span>
               </div>
-              <ChevronDown className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -308,9 +349,9 @@ export function TopBar({ onOpenMobileMenu }: TopBarProps) {
               <div className="border-b border-border px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-[13px] font-semibold text-ink-primary">
-                    {user?.fullName}
+                    {displayName}
                   </p>
-                  <span className="shrink-0 rounded-full bg-brand-primary-light px-2 py-0.5 text-[10px] font-semibold text-brand-primary">
+                  <span className="shrink-0 rounded-full bg-brand-primary-light px-2 py-0.5 text-[10px] font-semibold text-[var(--faculty-dark,#0F2947)]">
                     {primaryRole}
                   </span>
                 </div>

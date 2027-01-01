@@ -15,12 +15,9 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@nsbm/shared": ["../shared/src/index.ts"],
-      "zod": ["./node_modules/zod"],
-      "zod/*": ["./node_modules/zod/*"]
+      "@nsbm/shared": ["../shared/src/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"],

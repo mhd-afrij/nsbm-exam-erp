@@ -2,7 +2,9 @@ import * as React from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useFacultyTheme } from '@/lib/faculty-theme-context';
 import { Button } from '@/components/ui/Button';
+import { SkeletonBlock, SkeletonLine, SkeletonReveal } from '@/components/ui/SkeletonReveal';
 import { useDashboardAnalytics } from '../hooks/useDashboardAnalytics';
 import {
   exportDataToJson,
@@ -13,7 +15,7 @@ import { AnalyticsTabContent, AnalyticsTabs, type AnalyticsTabId } from './Analy
 import { AdvancedChartsGrid } from './AdvancedCharts';
 import {
   DashboardCustomizer,
-  type DashboardSectionVisibility,
+  useDashboardLayout,
 } from './DashboardCustomizer';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardHeader } from './DashboardHeader';
@@ -23,10 +25,9 @@ import { OperationalWidgetsGrid } from './OperationalWidgets';
 import { SecondaryMetrics } from './SecondaryMetrics';
 import { StandardChartsGrid } from './StandardCharts';
 
-const VISIBILITY_STORAGE_KEY = 'nsbm_dashboard_visibility_v1';
-
 export function ExecutiveDashboard() {
   const { user, hasRole } = useAuth();
+  const { activeFacultyId, colorMode, facultyCode, theme, setFacultyCode } = useFacultyTheme();
   const primaryRole = user?.roles?.[0]?.role;
   const isSuperAdmin = hasRole('SUPER_ADMIN');
 
@@ -45,23 +46,44 @@ export function ExecutiveDashboard() {
     deleteView,
   } = useDashboardAnalytics(primaryRole);
 
+  // Sync global faculty switcher selection into dashboard filters without page reload
+  const prevFacultyIdRef = React.useRef<string | null | undefined>(undefined);
+  React.useEffect(() => {
+    if (prevFacultyIdRef.current !== activeFacultyId) {
+      prevFacultyIdRef.current = activeFacultyId;
+      updateFilter('facultyId', activeFacultyId ?? undefined);
+    }
+  }, [activeFacultyId, updateFilter]);
+
   const [activeTab, setActiveTab] = React.useState<AnalyticsTabId>('overview');
   const [customizerOpen, setCustomizerOpen] = React.useState(false);
-  const [visibility, setVisibility] = React.useState<DashboardSectionVisibility>(() => {
-    const defaults: DashboardSectionVisibility = {
-      kpis: true,
-      standardCharts: true,
-      advancedCharts: true,
-      operationalWidgets: true,
+  const {
+    layout,
+    toggleSection,
+    toggleWidget,
+    moveWidget,
+    resizeWidget,
+    resetLayout,
+  } = useDashboardLayout();
+  const visibility = layout.visibility;
+
+  const standardLayoutState = React.useMemo(() => {
+    const idMap: Record<string, string> = {
+      registrationTrends: 'registration-trends',
+      gradeDistribution: 'grade-distribution',
+      facultyPerformance: 'faculty-performance',
+      registrationFunnel: 'registration-funnel',
+      gpaPerformance: 'gpa-academic-performance',
     };
-    if (typeof window === 'undefined') return defaults;
-    try {
-      const raw = localStorage.getItem(VISIBILITY_STORAGE_KEY);
-      return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<DashboardSectionVisibility>) } : defaults;
-    } catch {
-      return defaults;
+    const order = layout.widgets
+      .filter((w) => w.visible && idMap[w.id])
+      .map((w) => idMap[w.id]);
+    const widths: Record<string, 'half' | 'full'> = {};
+    for (const w of layout.widgets) {
+      if (idMap[w.id]) widths[idMap[w.id]] = w.width;
     }
-  });
+    return { order, widths };
+  }, [layout.widgets]);
 
   const [drillDown, setDrillDown] = React.useState<{
     open: boolean;
@@ -83,24 +105,9 @@ export function ExecutiveDashboard() {
     [filters, updateFilter],
   );
 
-  const toggleSection = React.useCallback(
-    (key: keyof DashboardSectionVisibility) => {
-      setVisibility((prev) => {
-        const next = { ...prev, [key]: !prev[key] };
-        try {
-          localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore storage quota errors
-        }
-        return next;
-      });
-    },
-    [],
-  );
-
   return (
     <MotionConfig reducedMotion="user">
-      <div className="space-y-5 bg-[#F5F7FA] text-[#172B4D]">
+      <div className="space-y-5 bg-surface text-ink-primary dark:bg-slate-950 dark:text-slate-100">
         <DashboardHeader
           lastUpdated={data?.systemHealth?.lastUpdated ?? null}
           isLoading={isLoading}
@@ -120,6 +127,8 @@ export function ExecutiveDashboard() {
           filters={filters}
           options={filterOptions}
           savedViews={savedViews}
+          activeFacultyLabel={facultyCode === 'ALL' ? null : `${theme.code} · ${theme.shortName}`}
+          onClearFacultyScope={() => setFacultyCode('ALL')}
           onUpdateFilter={updateFilter}
           onReset={resetFilters}
           onSaveView={saveView}
@@ -130,7 +139,7 @@ export function ExecutiveDashboard() {
         {error && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#FECDCA] bg-[#FEF3F2] px-4 py-3 text-[13px] text-[#DC5555]"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-status-rejected-border bg-status-rejected-bg px-4 py-3 text-[13px] text-status-rejected-text dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -143,95 +152,136 @@ export function ExecutiveDashboard() {
           </div>
         )}
 
-        {isLoading && !data ? (
-          <div className="flex h-72 items-center justify-center rounded-[12px] border border-[#E7ECF2] bg-[#FFFFFF] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="flex flex-col items-center gap-3">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#163B65] border-t-transparent" />
-              <p className="text-[13px] text-[#718096]">
-                Loading university examination analytics...
-              </p>
-            </div>
-          </div>
-        ) : !data ? (
-          <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-[12px] border border-[#E7ECF2] bg-[#FFFFFF] p-6 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-[14px] font-medium text-[#172B4D]">
+        {!data && !isLoading ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-[12px] border border-border bg-card p-6 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-slate-800 dark:bg-slate-900">
+            <p className="text-[14px] font-medium text-ink-primary dark:text-slate-100">
               No examination records available for the selected academic period.
             </p>
-            <p className="text-[12px] text-[#718096]">
+            <p className="text-[12px] text-ink-secondary dark:text-slate-400">
               Adjust your active filters or refresh to load the latest records.
             </p>
           </div>
         ) : (
-          <div className="space-y-5">
-            {visibility.kpis && (
-              <>
-                <KPISection
-                  data={data}
-                  onDrillDown={handleDrillDown}
-                  showAll={true}
-                />
-                <SecondaryMetrics
-                  data={data}
-                  onDrillDown={handleDrillDown}
-                  defaultExpanded={false}
-                  showAll={true}
-                />
-              </>
+          <SkeletonReveal
+            loading={isLoading && !data}
+            ariaLabel="Loading university examination analytics"
+            skeleton={
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-6">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div
+                      key={`kpi-skel-${idx}`}
+                      className="flex min-h-[140px] flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-[0_1px_2px_rgba(23,43,77,0.04)] dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <SkeletonLine width="2/3" />
+                        <SkeletonBlock className="h-6 w-6 rounded-lg" />
+                      </div>
+                      <SkeletonBlock className="h-7 w-1/2 rounded-md" />
+                      <SkeletonLine width="1/2" className="h-3" />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <SkeletonBlock key={`tab-skel-${idx}`} className="h-9 w-36 rounded-lg" />
+                  ))}
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {Array.from({ length: 2 }).map((_, idx) => (
+                    <div
+                      key={`chart-skel-${idx}`}
+                      className="space-y-4 rounded-[12px] border border-border bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="space-y-2 border-b border-border pb-3 dark:border-slate-800">
+                        <SkeletonLine width="1/3" className="h-4" />
+                        <SkeletonLine width="1/2" className="h-3" />
+                      </div>
+                      <SkeletonBlock className="h-[260px] w-full rounded-lg" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            }
+          >
+            {data ? (
+              <div className="space-y-5">
+                {visibility.kpis && (
+                  <KPISection
+                    data={data}
+                    onDrillDown={handleDrillDown}
+                    showAll={true}
+                  />
+                )}
+                {(visibility.secondaryMetrics ?? true) && (
+                  <SecondaryMetrics
+                    data={data}
+                    onDrillDown={handleDrillDown}
+                    defaultExpanded={false}
+                    showAll={true}
+                  />
+                )}
+
+                <AnalyticsTabs value={activeTab} onValueChange={setActiveTab}>
+                  <AnalyticsTabContent value="overview" className="space-y-5">
+                    {visibility.standardCharts && (
+                      <StandardChartsGrid
+                        data={data}
+                        theme={colorMode}
+                        tab="overview"
+                        layoutState={standardLayoutState}
+                        onCrossFilter={handleCrossFilter}
+                      />
+                    )}
+                    {visibility.operationalWidgets && (
+                      <OperationalWidgetsGrid
+                        data={data}
+                        onDrillDown={handleDrillDown}
+                      />
+                    )}
+                  </AnalyticsTabContent>
+
+                  <AnalyticsTabContent value="academic" className="space-y-5">
+                    {visibility.standardCharts && (
+                      <StandardChartsGrid
+                        data={data}
+                        theme={colorMode}
+                        tab="academic"
+                        layoutState={standardLayoutState}
+                        onCrossFilter={handleCrossFilter}
+                      />
+                    )}
+                  </AnalyticsTabContent>
+
+                  <AnalyticsTabContent value="examination" className="space-y-5">
+                    {visibility.standardCharts && (
+                      <StandardChartsGrid
+                        data={data}
+                        theme={colorMode}
+                        tab="examination"
+                        layoutState={standardLayoutState}
+                        onCrossFilter={handleCrossFilter}
+                      />
+                    )}
+                    {visibility.operationalWidgets && (
+                      <OperationalWidgetsGrid
+                        data={data}
+                        onDrillDown={handleDrillDown}
+                      />
+                    )}
+                  </AnalyticsTabContent>
+
+                  <AnalyticsTabContent value="advanced" className="space-y-5">
+                    {visibility.advancedCharts && (
+                      <AdvancedChartsGrid data={data} theme={colorMode} />
+                    )}
+                  </AnalyticsTabContent>
+                </AnalyticsTabs>
+              </div>
+            ) : (
+              <div className="min-h-[480px]" aria-hidden="true" />
             )}
-
-            <AnalyticsTabs value={activeTab} onValueChange={setActiveTab}>
-              <AnalyticsTabContent value="overview" className="space-y-5">
-                {visibility.standardCharts && (
-                  <StandardChartsGrid
-                    data={data}
-                    theme="light"
-                    tab="overview"
-                    onCrossFilter={handleCrossFilter}
-                  />
-                )}
-                {visibility.operationalWidgets && (
-                  <OperationalWidgetsGrid
-                    data={data}
-                    onDrillDown={handleDrillDown}
-                  />
-                )}
-              </AnalyticsTabContent>
-
-              <AnalyticsTabContent value="academic" className="space-y-5">
-                {visibility.standardCharts && (
-                  <StandardChartsGrid
-                    data={data}
-                    theme="light"
-                    tab="academic"
-                    onCrossFilter={handleCrossFilter}
-                  />
-                )}
-              </AnalyticsTabContent>
-
-              <AnalyticsTabContent value="examination" className="space-y-5">
-                {visibility.standardCharts && (
-                  <StandardChartsGrid
-                    data={data}
-                    theme="light"
-                    tab="examination"
-                    onCrossFilter={handleCrossFilter}
-                  />
-                )}
-                {visibility.operationalWidgets && (
-                  <OperationalWidgetsGrid
-                    data={data}
-                    onDrillDown={handleDrillDown}
-                  />
-                )}
-              </AnalyticsTabContent>
-
-              <AnalyticsTabContent value="advanced" className="space-y-5">
-                {visibility.advancedCharts && (
-                  <AdvancedChartsGrid data={data} theme="light" />
-                )}
-              </AnalyticsTabContent>
-            </AnalyticsTabs>
-          </div>
+          </SkeletonReveal>
         )}
 
         <DrillDownPanel
@@ -245,7 +295,12 @@ export function ExecutiveDashboard() {
         <DashboardCustomizer
           open={customizerOpen}
           visibility={visibility}
+          widgets={layout.widgets}
           onToggle={toggleSection}
+          onToggleWidget={toggleWidget}
+          onMoveWidget={moveWidget}
+          onResizeWidget={resizeWidget}
+          onResetLayout={resetLayout}
           onClose={() => setCustomizerOpen(false)}
         />
       </div>

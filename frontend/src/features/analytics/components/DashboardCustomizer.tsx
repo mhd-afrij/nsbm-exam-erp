@@ -343,16 +343,16 @@ export function DashboardCustomizer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/40 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/40 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Customize dashboard layout"
     >
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-[#E7ECF2] bg-[#FFFFFF] shadow-xl">
-        <div className="flex items-center justify-between border-b border-[#E7ECF2] px-5 py-4">
+      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-border bg-card shadow-xl">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-[#163B65]" aria-hidden="true" />
-            <h2 className="text-[15px] font-semibold text-[#172B4D]">
+            <SlidersHorizontal className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+            <h2 className="text-[15px] font-semibold text-ink-primary">
               Customize Dashboard Layout
             </h2>
           </div>
@@ -360,7 +360,7 @@ export function DashboardCustomizer({
             type="button"
             onClick={onClose}
             aria-label="Close customizer"
-            className="rounded-lg p-1 text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
+            className="rounded-lg p-1 text-ink-secondary hover:bg-surface hover:text-ink-primary"
           >
             <X className="h-4 w-4" />
           </button>
@@ -369,7 +369,7 @@ export function DashboardCustomizer({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {/* Section Visibility */}
           <div>
-            <h3 className="mb-2.5 text-[12px] font-semibold text-[#718096]">
+            <h3 className="mb-2.5 text-[12px] font-semibold text-ink-secondary">
               Visible Sections
             </h3>
             <div className="space-y-2">
@@ -378,19 +378,19 @@ export function DashboardCustomizer({
                 return (
                   <label
                     key={item.key}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#E7ECF2] p-3 transition-colors hover:bg-[#F5F7FA]"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-surface"
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => onToggle(item.key)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#163B65] focus:ring-[#2563EB]"
+                      className="mt-0.5 h-4 w-4 rounded border-border-strong text-brand-primary focus:ring-focus"
                     />
                     <div>
-                      <div className="text-[13px] font-medium text-[#172B4D]">
+                      <div className="text-[13px] font-medium text-ink-primary">
                         {item.label}
                       </div>
-                      <div className="text-[11.5px] text-[#718096]">{item.desc}</div>
+                      <div className="text-[11.5px] text-ink-secondary">{item.desc}</div>
                     </div>
                   </label>
                 );
@@ -400,23 +400,23 @@ export function DashboardCustomizer({
 
           {/* Widget Order & Width */}
           <div>
-            <h3 className="mb-2.5 text-[12px] font-semibold text-[#718096]">
+            <h3 className="mb-2.5 text-[12px] font-semibold text-ink-secondary">
               Widget Order &amp; Width
             </h3>
             <div className="space-y-1.5">
               {activeWidgets.map((widget, idx) => (
                 <div
                   key={widget.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
                 >
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={widget.visible}
                       onChange={() => handleToggleWidget(widget.id)}
-                      className="h-3.5 w-3.5 rounded border-[#CBD5E1] text-[#163B65]"
+                      className="h-3.5 w-3.5 rounded border-border-strong text-brand-primary"
                     />
-                    <span className="truncate text-[12.5px] font-medium text-[#172B4D]">
+                    <span className="truncate text-[12.5px] font-medium text-ink-primary">
                       {widget.label}
                     </span>
                   </label>
@@ -438,8 +438,8 @@ export function DashboardCustomizer({
                       className={cn(
                         'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
                         widget.width === 'full'
-                          ? 'border-[#2563EB]/40 bg-[#EFF6FF] text-[#163B65]'
-                          : 'border-[#E7ECF2] bg-[#F5F7FA] text-[#718096] hover:text-[#172B4D]',
+                          ? 'border-brand-primary/40 bg-brand-primary-light text-[var(--faculty-dark,#0F2947)]'
+                          : 'border-border bg-surface text-ink-secondary hover:text-ink-primary',
                       )}
                     >
                       {widget.width === 'full' ? (
@@ -460,7 +460,7 @@ export function DashboardCustomizer({
                       disabled={idx === 0}
                       onClick={() => handleMove(widget.id, 'up')}
                       aria-label={`Move ${widget.label} up`}
-                      className="rounded-md border border-[#E7ECF2] p-1 text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-35"
+                      className="rounded-md border border-border p-1 text-ink-secondary hover:bg-surface hover:text-ink-primary disabled:opacity-35"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
@@ -469,7 +469,7 @@ export function DashboardCustomizer({
                       disabled={idx === activeWidgets.length - 1}
                       onClick={() => handleMove(widget.id, 'down')}
                       aria-label={`Move ${widget.label} down`}
-                      className="rounded-md border border-[#E7ECF2] p-1 text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D] disabled:opacity-35"
+                      className="rounded-md border border-border p-1 text-ink-secondary hover:bg-surface hover:text-ink-primary disabled:opacity-35"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </button>
@@ -480,13 +480,13 @@ export function DashboardCustomizer({
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#E7ECF2] px-5 py-3.5">
+        <div className="flex items-center justify-between border-t border-border px-5 py-3.5">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleReset}
-            className="text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
+            className="text-ink-secondary hover:bg-surface hover:text-ink-primary"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset defaults</span>
@@ -495,7 +495,7 @@ export function DashboardCustomizer({
             type="button"
             size="sm"
             onClick={onClose}
-            className="bg-[#163B65] text-white hover:bg-[#1E4B7F]"
+            className="bg-brand-primary text-white hover:bg-brand-primary-hover"
           >
             Done
           </Button>

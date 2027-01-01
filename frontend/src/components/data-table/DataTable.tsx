@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, AlertTriangle, ChevronLeft, ChevronRig
 import { cn, formatCount } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { SkeletonLine } from '@/components/ui/SkeletonReveal';
 import {
   Table,
   TableBody,
@@ -134,7 +135,7 @@ export function DataTable<TData>({
                 <TableRow key={`skeleton-${idx}`}>
                   {columns.map((_, colIdx) => (
                     <TableCell key={`skeleton-cell-${colIdx}`}>
-                      <div className="h-4 w-full max-w-[160px] animate-pulse rounded bg-surface" />
+                      <SkeletonLine pulse className="h-4 max-w-[160px]" />
                     </TableCell>
                   ))}
                 </TableRow>
@@ -171,8 +172,8 @@ export function DataTable<TData>({
           {isLoading ? (
             Array.from({ length: 4 }).map((_, idx) => (
               <div key={`m-skeleton-${idx}`} className="space-y-2 p-4">
-                <div className="h-4 w-2/3 animate-pulse rounded bg-surface" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-surface" />
+                <SkeletonLine pulse width="2/3" className="h-4" />
+                <SkeletonLine pulse width="1/2" className="h-3" />
               </div>
             ))
           ) : data.length === 0 ? (

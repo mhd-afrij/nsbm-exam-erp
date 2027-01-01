@@ -66,46 +66,45 @@ export function DashboardHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-3 border-b border-[#E7ECF2] pb-4 lg:flex-row lg:items-center lg:justify-between',
+        'flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between',
         className,
       )}
     >
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#172B4D]">
-            Executive Overview
-          </h1>
-          {activeRole && (
-            <span className="inline-flex items-center rounded-full border border-[#E7ECF2] bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-medium text-[#163B65]">
-              {activeRole.replace(/_/g, ' ')}
-            </span>
-          )}
-        </div>
-        <p className="mt-1 text-[13px] text-[#718096]">
-          University examination performance and operational insights.
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+          Executive Overview
+        </h1>
+        <p className="mt-1 text-[13px] text-ink-secondary">
+          University examination performance and operational insights
+          {activeRole
+            ? ` — ${activeRole
+                .replace(/_/g, ' ')
+                .toLowerCase()
+                .replace(/\b\w/g, (c) => c.toUpperCase())}`
+            : '.'}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] px-2.5 py-1.5 text-[12px] text-[#718096]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] text-ink-secondary"
           title={lastUpdated ? `Last synced: ${lastUpdated}` : 'Live data'}
         >
-          <Clock className="h-3.5 w-3.5 text-[#718096]" aria-hidden="true" />
+          <Clock className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
           <span>Updated {formatTimestamp(lastUpdated)}</span>
         </div>
 
         {isSuperAdmin && onRoleViewChange && (
           <div className="relative inline-flex items-center">
             <UserCog
-              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#718096]"
+              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-secondary"
               aria-hidden="true"
             />
             <select
               aria-label="Role perspective"
               value={roleView}
               onChange={(e) => onRoleViewChange(e.target.value)}
-              className="h-8 rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] pl-8 pr-3 text-[12px] font-medium text-[#172B4D] transition-colors hover:border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-[12px] font-medium text-ink-primary transition-colors hover:border-border-strong focus:outline-none focus:ring-2 focus:ring-focus"
             >
               {ROLE_PERSPECTIVES.map((r) => (
                 <option key={r.value || 'default'} value={r.value}>
@@ -122,10 +121,10 @@ export function DashboardHeader({
           size="sm"
           onClick={onRefresh}
           disabled={isLoading}
-          className="h-8 border-[#E7ECF2] bg-[#FFFFFF] text-[#172B4D] hover:bg-[#F5F7FA]"
+          className="h-8 border-border bg-card text-ink-primary hover:bg-surface"
         >
           <RefreshCw
-            className={cn('h-3.5 w-3.5 text-[#718096]', isLoading && 'animate-spin')}
+            className={cn('h-3.5 w-3.5 text-ink-secondary', isLoading && 'animate-spin')}
             aria-hidden="true"
           />
           <span>Refresh</span>
@@ -136,9 +135,9 @@ export function DashboardHeader({
           variant="outline"
           size="sm"
           onClick={onOpenCustomizer}
-          className="h-8 border-[#E7ECF2] bg-[#FFFFFF] text-[#172B4D] hover:bg-[#F5F7FA]"
+          className="h-8 border-border bg-card text-ink-primary hover:bg-surface"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#718096]" aria-hidden="true" />
+          <SlidersHorizontal className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
           <span>Customize</span>
         </Button>
 
@@ -147,7 +146,7 @@ export function DashboardHeader({
             <Button
               type="button"
               size="sm"
-              className="h-8 bg-[#163B65] text-white hover:bg-[#1E4B7F]"
+              className="h-8 bg-brand-primary text-white hover:bg-brand-primary-hover"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export</span>
@@ -158,20 +157,20 @@ export function DashboardHeader({
             <DropdownMenu.Content
               align="end"
               sideOffset={6}
-              className="z-50 min-w-[176px] rounded-xl border border-[#E7ECF2] bg-[#FFFFFF] p-1.5 shadow-lg"
+              className="z-50 min-w-[176px] rounded-xl border border-border bg-card p-1.5 shadow-lg"
             >
               <DropdownMenu.Item
                 onSelect={onExportJson}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-medium text-[#172B4D] outline-none hover:bg-[#F5F7FA] focus:bg-[#F5F7FA]"
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-medium text-ink-primary outline-none hover:bg-surface focus:bg-surface"
               >
-                <FileJson className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
+                <FileJson className="h-3.5 w-3.5 text-brand-blue" aria-hidden="true" />
                 <span>Export as JSON</span>
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={onExportPdf}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-medium text-[#172B4D] outline-none hover:bg-[#F5F7FA] focus:bg-[#F5F7FA]"
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-medium text-ink-primary outline-none hover:bg-surface focus:bg-surface"
               >
-                <Printer className="h-3.5 w-3.5 text-[#163B65]" aria-hidden="true" />
+                <Printer className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
                 <span>Print / Save PDF</span>
               </DropdownMenu.Item>
             </DropdownMenu.Content>

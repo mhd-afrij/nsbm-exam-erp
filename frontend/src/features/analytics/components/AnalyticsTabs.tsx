@@ -47,7 +47,7 @@ export function AnalyticsTabs({
       onValueChange={(v) => onValueChange(v as AnalyticsTabId)}
       className={cn('space-y-5', className)}
     >
-      <div className="rounded-[12px] border border-[#E7ECF2] bg-[#FFFFFF] px-2 pt-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+      <div className="rounded-[12px] border border-border bg-card px-2 pt-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
         <Tabs.List
           aria-label="Analytics sections"
           className="flex flex-wrap items-center gap-1"
@@ -57,9 +57,9 @@ export function AnalyticsTabs({
               key={tab.id}
               value={tab.id}
               className={cn(
-                'inline-flex items-center gap-2 border-b-2 border-transparent px-3.5 py-2.5 text-[13px] font-medium text-[#718096] transition-colors',
-                'hover:text-[#172B4D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]',
-                'data-[state=active]:border-[#163B65] data-[state=active]:font-semibold data-[state=active]:text-[#163B65]',
+                'inline-flex items-center gap-2 border-b-2 border-transparent px-3.5 py-2.5 text-[13px] font-medium text-ink-secondary transition-colors',
+                'hover:text-ink-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+                'data-[state=active]:border-[#163B65] data-[state=active]:font-semibold data-[state=active]:text-brand-primary',
               )}
             >
               {TAB_ICONS[tab.id]}

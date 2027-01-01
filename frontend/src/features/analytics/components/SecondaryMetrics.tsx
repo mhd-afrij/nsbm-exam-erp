@@ -190,43 +190,43 @@ export function SecondaryMetrics({
   return (
     <section
       aria-label="Secondary operational and academic metrics"
-      className="rounded-xl border border-[#E7ECF2] bg-[#FFFFFF] shadow-[0_1px_2px_rgba(23,43,77,0.04)]"
+      className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(23,43,77,0.04)]"
     >
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#F5F7FA]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <div className="flex items-center gap-2.5">
-          <span className="text-[13px] font-semibold text-[#172B4D]">
+          <span className="text-[13px] font-semibold text-ink-primary">
             Secondary Metrics
           </span>
-          <span className="rounded-full bg-[#F5F7FA] px-2 py-0.5 text-[11px] font-medium text-[#718096]">
+          <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
             {visibleCards.length} metrics
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#718096]">
+        <div className="flex flex-wrap items-center gap-3 text-[12px] text-ink-secondary">
           <span className="hidden sm:inline tabular-nums">
             Pass Rate:{' '}
-            <strong className="font-semibold text-[#172B4D]">
+            <strong className="font-semibold text-ink-primary">
               {kpis.passRate.toFixed(1)}%
             </strong>
           </span>
           <span className="hidden md:inline tabular-nums">
             Avg GPA:{' '}
-            <strong className="font-semibold text-[#172B4D]">
+            <strong className="font-semibold text-ink-primary">
               {kpis.avgGpa.toFixed(2)}
             </strong>
           </span>
           <span className="hidden lg:inline tabular-nums">
             Pending Appeals:{' '}
-            <strong className="font-semibold text-[#172B4D]">
+            <strong className="font-semibold text-ink-primary">
               {formatCount(kpis.pendingAppeals)}
             </strong>
           </span>
-          <span className="inline-flex items-center gap-1 font-medium text-[#163B65]">
+          <span className="inline-flex items-center gap-1 font-medium text-brand-primary">
             <span>{expanded ? 'Collapse' : 'Expand'}</span>
             <ChevronDown
               className={cn(
@@ -240,7 +240,7 @@ export function SecondaryMetrics({
       </button>
 
       {expanded && (
-        <div className="border-t border-[#E7ECF2] bg-[#F5F7FA]/50 p-3.5">
+        <div className="border-t border-border bg-surface/50 p-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {visibleCards.map(({ id, ...props }) => (
               <KPICard key={id} compact {...props} />

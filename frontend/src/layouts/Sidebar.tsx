@@ -70,19 +70,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Academic & People',
     items: [
       {
-        label: 'University structure',
+        label: 'University Structure',
         href: '/university',
         icon: Building2,
-      },
-      {
-        label: 'Users & roles',
-        href: '/users',
-        icon: ShieldCheck,
-        permissions: [
-          PERMISSIONS.AUTH_MANAGE_USERS,
-          PERMISSIONS.USERS_READ,
-          PERMISSIONS.USERS_MANAGE_ROLES,
-        ],
       },
       {
         label: 'Students',
@@ -97,7 +87,7 @@ export const NAV_GROUPS: NavGroup[] = [
         permissions: [PERMISSIONS.STUDENT_READ, PERMISSIONS.LECTURERS_READ],
       },
       {
-        label: 'Courses & offerings',
+        label: 'Courses & Offerings',
         href: '/courses',
         icon: BookOpen,
       },
@@ -118,7 +108,7 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        label: 'Exam schedule',
+        label: 'Exam Schedule',
         href: '/schedule',
         icon: CalendarClock,
         permissions: [
@@ -138,19 +128,19 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        label: 'Question papers',
+        label: 'Question Papers',
         href: '/papers',
         icon: FileText,
         permissions: PAPER_PERMISSIONS,
       },
       {
-        label: 'Past papers',
+        label: 'Past Papers',
         href: '/papers?tab=past-papers',
         icon: Archive,
         permissions: PAPER_PERMISSIONS,
       },
       {
-        label: 'Exam conduct',
+        label: 'Exam Conduct',
         href: '/conduct',
         icon: Users,
         permissions: [
@@ -176,7 +166,7 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        label: 'Grade verification',
+        label: 'Grade Verification',
         href: '/verification',
         icon: CheckSquare,
         permissions: [
@@ -204,7 +194,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'insights-admin',
-    label: 'Insights & Admin',
+    label: 'Insights & Administration',
     items: [
       {
         label: 'Notifications',
@@ -224,7 +214,17 @@ export const NAV_GROUPS: NavGroup[] = [
         permissions: [PERMISSIONS.REPORT_VIEW],
       },
       {
-        label: 'Audit log',
+        label: 'Users & Roles',
+        href: '/users',
+        icon: ShieldCheck,
+        permissions: [
+          PERMISSIONS.AUTH_MANAGE_USERS,
+          PERMISSIONS.USERS_READ,
+          PERMISSIONS.USERS_MANAGE_ROLES,
+        ],
+      },
+      {
+        label: 'Audit Log',
         href: '/audit',
         icon: ClipboardList,
         permissions: [PERMISSIONS.AUDIT_VIEW, PERMISSIONS.AUDIT_READ],
@@ -290,10 +290,10 @@ export function Sidebar({
         onClick={onNavigate}
         aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'group relative flex min-h-[40px] md:min-h-[36px] items-center gap-3 rounded-control px-3 py-1.5 text-[13.5px] transition-colors',
+          'group relative flex min-h-[40px] md:min-h-[36px] items-center gap-3 rounded-control px-3 py-1.5 text-[13.5px] transition-colors duration-150',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
           isActive
-            ? 'bg-brand-primary-light font-semibold text-brand-primary'
+            ? 'bg-[var(--faculty-light)] font-semibold text-[var(--faculty-primary)] dark:bg-[color-mix(in_srgb,var(--faculty-primary)_18%,transparent)] dark:text-[var(--faculty-secondary)]'
             : 'font-medium text-ink-secondary hover:bg-surface hover:text-ink-primary',
           isCollapsed && 'justify-center px-0',
         )}
@@ -301,14 +301,14 @@ export function Sidebar({
         {isActive && !isCollapsed && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand-blue"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[var(--faculty-primary)] dark:bg-[var(--faculty-secondary)]"
           />
         )}
         <Icon
           className={cn(
-            'h-[17px] w-[17px] shrink-0 transition-colors',
+            'h-[17px] w-[17px] shrink-0 transition-colors duration-150',
             isActive
-              ? 'text-brand-blue'
+              ? 'text-[var(--faculty-primary)] dark:text-[var(--faculty-secondary)]'
               : 'text-ink-secondary group-hover:text-ink-primary',
           )}
         />
@@ -324,10 +324,10 @@ export function Sidebar({
             <Tooltip.Content
               side="right"
               sideOffset={10}
-              className="z-50 rounded-control border border-border bg-ink-primary px-2.5 py-1.5 text-[12px] font-medium text-white shadow-elevated"
+              className="z-50 rounded-control border border-border bg-slate-900 px-2.5 py-1.5 text-[12px] font-medium text-white shadow-elevated dark:bg-slate-800"
             >
               {item.label}
-              <Tooltip.Arrow className="fill-ink-primary" />
+              <Tooltip.Arrow className="fill-slate-900 dark:fill-slate-800" />
             </Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
@@ -409,15 +409,17 @@ export function Sidebar({
           >
             <div className="flex h-16 items-center justify-between border-b border-border px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-control bg-brand-primary text-[13px] font-bold text-white">
-                  N
-                </div>
+                <img
+                  src="/nsbm-logo.png"
+                  alt="NSBM Green University Town"
+                  className="h-7 w-auto shrink-0 object-contain dark:rounded dark:bg-white dark:px-1 dark:py-0.5"
+                />
                 <div className="leading-tight">
                   <span className="block text-[13px] font-semibold text-ink-primary">
-                    NSBM Exam ERP
+                    Exam ERP
                   </span>
-                  <span className="block text-[11px] text-ink-secondary">
-                    Examinations
+                  <span className="block text-[10.5px] text-ink-secondary">
+                    Exams Division
                   </span>
                 </div>
               </div>
@@ -467,10 +469,17 @@ export function MobileBottomNav({ onOpenMore }: { onOpenMore: () => void }) {
             to={item.href}
             className={cn(
               'flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-control px-2 text-[11px] font-medium',
-              active ? 'font-semibold text-brand-primary' : 'text-ink-secondary',
+              active
+                ? 'font-semibold text-[var(--faculty-primary)] dark:text-[var(--faculty-secondary)]'
+                : 'text-ink-secondary',
             )}
           >
-            <Icon className={cn('h-5 w-5', active && 'text-brand-blue')} />
+            <Icon
+              className={cn(
+                'h-5 w-5',
+                active && 'text-[var(--faculty-primary)] dark:text-[var(--faculty-secondary)]',
+              )}
+            />
             <span className="max-w-[68px] truncate">{item.label.split(' ')[0]}</span>
           </Link>
         );
