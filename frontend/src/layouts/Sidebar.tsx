@@ -1,10 +1,12 @@
 import * as React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Award,
   BookOpen,
   Building,
   Building2,
   CalendarClock,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -117,6 +119,26 @@ export const NAV_ITEMS: NavItem[] = [
       PERMISSIONS.CONDUCT_RECORD,
       PERMISSIONS.HALL_ALLOCATE,
       PERMISSIONS.SCHEDULE_APPROVE,
+    ],
+  },
+  {
+    label: 'Grading',
+    href: '/grading',
+    icon: Award,
+    permissions: [
+      PERMISSIONS.MARKS_ENTER,
+      PERMISSIONS.GRADE_VERIFY,
+      PERMISSIONS.GRADE_APPROVE,
+    ],
+  },
+  {
+    label: 'Grade verification',
+    href: '/verification',
+    icon: CheckSquare,
+    permissions: [
+      PERMISSIONS.GRADE_VERIFY,
+      PERMISSIONS.GRADE_APPROVE,
+      PERMISSIONS.GRADE_CORRECT,
     ],
   },
   {

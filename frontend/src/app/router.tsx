@@ -18,6 +18,8 @@ import { SchedulePage } from '@/features/examinations/pages/SchedulePage';
 import { RegistrationPage } from '@/features/examinations/pages/RegistrationPage';
 import { PapersPage } from '@/features/papers/pages/PapersPage';
 import { ConductPage } from '@/features/conduct/pages/ConductPage';
+import { GradingPage } from '@/features/grading/pages/GradingPage';
+import { VerificationPage } from '@/features/verification/pages/VerificationPage';
 import { AuditPage } from '@/features/audit/pages/AuditPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 
@@ -175,6 +177,34 @@ export const router = createBrowserRouter([
                 ]}
               >
                 <ConductPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/grading',
+            element: (
+              <RoleGuard
+                permissions={[
+                  PERMISSIONS.MARKS_ENTER,
+                  PERMISSIONS.GRADE_VERIFY,
+                  PERMISSIONS.GRADE_APPROVE,
+                ]}
+              >
+                <GradingPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/verification',
+            element: (
+              <RoleGuard
+                permissions={[
+                  PERMISSIONS.GRADE_VERIFY,
+                  PERMISSIONS.GRADE_APPROVE,
+                  PERMISSIONS.GRADE_CORRECT,
+                ]}
+              >
+                <VerificationPage />
               </RoleGuard>
             ),
           },
