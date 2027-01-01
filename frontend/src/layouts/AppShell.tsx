@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (saved !== null) {
         setCollapsed(saved === 'true');
       } else if (window.innerWidth >= 1024 && window.innerWidth < 1280) {
-        // 1024 to 1279 px: sidebar closed by default
+        // 1024 to 1279 px: sidebar collapsed by default
         setCollapsed(true);
       }
     } catch {
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-surface text-ink-primary">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-card focus:px-4 focus:py-2 focus:text-brand-primary focus:shadow"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-card focus:px-4 focus:py-2 focus:text-brand-primary focus:shadow-elevated"
       >
         Skip to main content
       </a>
@@ -70,16 +70,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 NSBM Green University, Pitipana, Homagama, Colombo &middot; Examinations Division
               </p>
               <nav aria-label="Quick links" className="flex flex-wrap items-center gap-4">
-                <Link to="/dashboard" className="hover:text-brand-primary">
+                <Link to="/dashboard" className="transition-colors hover:text-brand-primary">
                   Dashboard
                 </Link>
-                <Link to="/university" className="hover:text-brand-primary">
+                <Link to="/university" className="transition-colors hover:text-brand-primary">
                   University structure
                 </Link>
-                <Link to="/courses" className="hover:text-brand-primary">
+                <Link to="/courses" className="transition-colors hover:text-brand-primary">
                   Courses &amp; offerings
                 </Link>
-                <Link to="/settings" className="hover:text-brand-primary">
+                <Link to="/settings" className="transition-colors hover:text-brand-primary">
                   Settings
                 </Link>
               </nav>

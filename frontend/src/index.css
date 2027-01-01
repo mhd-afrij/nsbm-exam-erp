@@ -5,23 +5,24 @@
 @layer base {
   html {
     color-scheme: light;
-    background-color: #F4F7FB;
-    color: #1A2433;
+    background-color: #F5F7FA;
+    color: #172B4D;
   }
 
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 14px;
     line-height: 1.5;
-    background-color: #F4F7FB;
-    color: #1A2433;
+    background-color: #F5F7FA;
+    color: #172B4D;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, h5, h6 {
     line-height: 1.3;
-    color: #1A2433;
+    color: #172B4D;
+    letter-spacing: -0.01em;
   }
 
   /* WCAG 2.2 AA focus ring */
