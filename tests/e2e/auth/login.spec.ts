@@ -7,7 +7,7 @@ test.describe('Authentication', () => {
   test('TC-AUTH-001: valid admin login redirects to dashboard', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel(/university email/i).fill(ADMIN_EMAIL);
-    await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
+    await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
@@ -17,7 +17,7 @@ test.describe('Authentication', () => {
   test('TC-AUTH-002: invalid password displays error banner', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel(/university email/i).fill(ADMIN_EMAIL);
-    await page.getByLabel(/password/i).fill('WrongPassword!123');
+    await page.locator('input[type="password"]').fill('WrongPassword!123');
     await page.getByRole('button', { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/login/);

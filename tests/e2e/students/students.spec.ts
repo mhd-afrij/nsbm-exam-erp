@@ -7,7 +7,7 @@ test.describe('Students & Settings Smoke', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel(/university email/i).fill(ADMIN_EMAIL);
-    await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
+    await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard/);
   });
