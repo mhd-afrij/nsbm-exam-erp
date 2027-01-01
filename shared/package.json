@@ -2,8 +2,9 @@
   "name": "@nsbm/shared",
   "version": "0.1.0",
   "private": true,
-  "main": "src/index.ts",
-  "scripts": { "typecheck": "tsc --noEmit", "test": "echo no tests yet" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc", "typecheck": "tsc --noEmit", "test": "echo no tests yet" },
   "dependencies": { "zod": "^3.23.0" },
   "devDependencies": { "typescript": "^5.5.0" }
 }
