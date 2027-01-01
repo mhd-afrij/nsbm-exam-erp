@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { NotificationsController } from './notifications.controller';
+import { NotificationsService } from './notifications.service';
 
-// Domain module: notifications. Structure per module: notifications.module.ts, notifications.controller.ts, notifications.service.ts, notifications.schemas.ts, notifications.test.ts
-@Module({})
+@Module({
+  controllers: [NotificationsController],
+  providers: [NotificationsService],
+  exports: [NotificationsService],
+})
 export class NotificationsModule {}

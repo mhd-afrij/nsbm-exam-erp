@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { AnalyticsController, ReportsController } from './reports.controller';
+import { ReportsService } from './reports.service';
 
-// Domain module: reports. Structure per module: reports.module.ts, reports.controller.ts, reports.service.ts, reports.schemas.ts, reports.test.ts
-@Module({})
+@Module({
+  controllers: [AnalyticsController, ReportsController],
+  providers: [ReportsService],
+  exports: [ReportsService],
+})
 export class ReportsModule {}
