@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { AppealsController } from './appeals.controller';
+import { AppealsService } from './appeals.service';
 
-// Domain module: appeals. Structure per module: appeals.module.ts, appeals.controller.ts, appeals.service.ts, appeals.schemas.ts, appeals.test.ts
-@Module({})
+@Module({
+  controllers: [AppealsController],
+  providers: [AppealsService],
+  exports: [AppealsService],
+})
 export class AppealsModule {}
