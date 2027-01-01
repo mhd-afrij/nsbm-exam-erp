@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { DocumentsController } from './documents.controller';
+import { DocumentsService } from './documents.service';
 
-// Domain module: documents. Structure per module: documents.module.ts, documents.controller.ts, documents.service.ts, documents.schemas.ts, documents.test.ts
-@Module({})
+@Module({
+  controllers: [DocumentsController],
+  providers: [DocumentsService],
+  exports: [DocumentsService],
+})
 export class DocumentsModule {}

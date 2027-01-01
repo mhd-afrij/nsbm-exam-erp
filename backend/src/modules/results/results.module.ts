@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ResultsController } from './results.controller';
+import { ResultsService } from './results.service';
 
-// Domain module: results. Structure per module: results.module.ts, results.controller.ts, results.service.ts, results.schemas.ts, results.test.ts
-@Module({})
+@Module({
+  controllers: [ResultsController],
+  providers: [ResultsService],
+  exports: [ResultsService],
+})
 export class ResultsModule {}
