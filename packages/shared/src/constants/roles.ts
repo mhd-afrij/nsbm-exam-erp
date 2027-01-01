@@ -16,5 +16,10 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+export const MFA_REQUIRED_ROLES: readonly Role[] = [
+  'SUPER_ADMIN',
+  'HEAD_OF_EXAMINATIONS',
+] as const;
+
 export const SCOPE_TYPES = ['university', 'faculty', 'department', 'programme'] as const;
 export type ScopeType = (typeof SCOPE_TYPES)[number];
