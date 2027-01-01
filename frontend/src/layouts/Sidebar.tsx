@@ -9,12 +9,14 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   MoreHorizontal,
   Settings,
   ShieldCheck,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { PERMISSIONS, type Permission } from '@nsbm/shared';
@@ -94,6 +96,27 @@ export const NAV_ITEMS: NavItem[] = [
       PERMISSIONS.REGISTRATION_CREATE,
       PERMISSIONS.REGISTRATION_APPROVE,
       PERMISSIONS.HALL_ALLOCATE,
+    ],
+  },
+  {
+    label: 'Question papers',
+    href: '/papers',
+    icon: FileText,
+    permissions: [
+      PERMISSIONS.PAPER_SUBMIT,
+      PERMISSIONS.PAPER_REVIEW,
+      PERMISSIONS.PAPER_APPROVE,
+      PERMISSIONS.PAPER_PRINT_AUTHORIZE,
+    ],
+  },
+  {
+    label: 'Exam conduct',
+    href: '/conduct',
+    icon: Users,
+    permissions: [
+      PERMISSIONS.CONDUCT_RECORD,
+      PERMISSIONS.HALL_ALLOCATE,
+      PERMISSIONS.SCHEDULE_APPROVE,
     ],
   },
   {

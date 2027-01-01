@@ -16,6 +16,8 @@ import { StudentsPage } from '@/features/students/pages/StudentsPage';
 import { HallsPage } from '@/features/examinations/pages/HallsPage';
 import { SchedulePage } from '@/features/examinations/pages/SchedulePage';
 import { RegistrationPage } from '@/features/examinations/pages/RegistrationPage';
+import { PapersPage } from '@/features/papers/pages/PapersPage';
+import { ConductPage } from '@/features/conduct/pages/ConductPage';
 import { AuditPage } from '@/features/audit/pages/AuditPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 
@@ -144,6 +146,35 @@ export const router = createBrowserRouter([
                 ]}
               >
                 <RegistrationPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/papers',
+            element: (
+              <RoleGuard
+                permissions={[
+                  PERMISSIONS.PAPER_SUBMIT,
+                  PERMISSIONS.PAPER_REVIEW,
+                  PERMISSIONS.PAPER_APPROVE,
+                  PERMISSIONS.PAPER_PRINT_AUTHORIZE,
+                ]}
+              >
+                <PapersPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/conduct',
+            element: (
+              <RoleGuard
+                permissions={[
+                  PERMISSIONS.CONDUCT_RECORD,
+                  PERMISSIONS.HALL_ALLOCATE,
+                  PERMISSIONS.SCHEDULE_APPROVE,
+                ]}
+              >
+                <ConductPage />
               </RoleGuard>
             ),
           },
