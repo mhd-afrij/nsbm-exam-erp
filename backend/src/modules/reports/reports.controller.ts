@@ -1,12 +1,20 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
 import { PERMISSIONS } from '@nsbm/shared';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  AuthenticatedUser,
+  CurrentUser,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ZodValidationPipe } from '../users/zod-validation.pipe';
 import {
   AttendanceSummaryQuery,
+  DashboardAnalyticsQuery,
+  DrillDownQuery,
   ExamSummaryQuery,
   ExportCsvQuery,
   attendanceSummaryQuerySchema,
+  dashboardAnalyticsQuerySchema,
+  drillDownQuerySchema,
   examSummaryQuerySchema,
   exportCsvQuerySchema,
 } from './reports.schemas';
@@ -20,6 +28,29 @@ export class AnalyticsController {
   @RequirePermission(PERMISSIONS.REPORT_VIEW)
   getOverview() {
     return this.reportsService.getOverview();
+  }
+
+  @Get('filter-options')
+  getFilterOptions() {
+    return this.reportsService.getFilterOptions();
+  }
+
+  @Get('dashboard')
+  getDashboard(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(dashboardAnalyticsQuerySchema))
+    query: DashboardAnalyticsQuery,
+  ) {
+    return this.reportsService.getDashboardAnalytics(user, query);
+  }
+
+  @Get('drill-down')
+  getDrillDown(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(drillDownQuerySchema))
+    query: DrillDownQuery,
+  ) {
+    return this.reportsService.getDrillDown(user, query);
   }
 }
 

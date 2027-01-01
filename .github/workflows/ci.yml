@@ -31,6 +31,9 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate --schema=database/prisma/schema.prisma
 
+      - name: Build @nsbm/shared
+        run: npm run build --workspace=@nsbm/shared
+
       - name: Typecheck
         run: npm run typecheck
 

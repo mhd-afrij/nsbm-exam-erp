@@ -1,0 +1,90 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependency Audit & Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit report (JSON)
+        run: |
+          npm audit --json > npm-audit-report.json || true
+          node -e "
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8'));
+            const v = report.metadata?.vulnerabilities ?? {};
+            console.log('Vulnerabilities:', JSON.stringify(v));
+          "
+
+      - name: Fail on critical production vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Scan source tree for hardcoded secrets
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const ignoreDirs = new Set(['node_modules', '.git', 'dist', 'coverage', 'playwright-report', 'test-results', '.agents']);
+            const patterns = [
+              { name: 'AWS Access Key', re: /AKIA[0-9A-Z]{16}/ },
+              { name: 'Private Key Block', re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+              { name: 'GitHub Token', re: /ghp_[A-Za-z0-9]{36}/ },
+            ];
+            let hits = 0;
+            function walk(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (ignoreDirs.has(entry.name)) continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (/\.(ts|tsx|js|jsx|json|yml|yaml|env|md)$/i.test(entry.name) && entry.name !== 'package-lock.json') {
+                  const text = fs.readFileSync(full, 'utf8');
+                  for (const p of patterns) {
+                    if (p.re.test(text)) {
+                      console.error('POTENTIAL SECRET:', p.name, 'in', full);
+                      hits++;
+                    }
+                  }
+                }
+              }
+            }
+            walk('.');
+            if (hits > 0) process.exit(1);
+            console.log('Secret scan clean (0 hits).');
+          "
+
+      - name: Upload audit report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-report
+          path: npm-audit-report.json
+          retention-days: 30
+          if-no-files-found: warn

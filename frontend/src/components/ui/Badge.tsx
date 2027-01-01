@@ -18,12 +18,18 @@ export type BadgeVariant =
   | 'neutral';
 
 const VARIANT_STYLES: Record<BadgeVariant, string> = {
-  approved: 'border-status-approved-border bg-status-approved-bg text-status-approved',
-  review: 'border-status-review-border bg-status-review-bg text-status-review',
-  rejected: 'border-status-rejected-border bg-status-rejected-bg text-status-rejected',
-  submitted: 'border-status-submitted-border bg-status-submitted-bg text-status-submitted',
-  verified: 'border-status-verified-border bg-status-verified-bg text-status-verified',
-  neutral: 'border-border bg-surface text-ink-secondary',
+  approved:
+    'border-status-approved-border bg-status-approved-bg text-status-approved-text dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300',
+  review:
+    'border-status-review-border bg-status-review-bg text-status-review-text dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+  rejected:
+    'border-status-rejected-border bg-status-rejected-bg text-status-rejected-text dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300',
+  submitted:
+    'border-status-submitted-border bg-status-submitted-bg text-status-submitted dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300',
+  verified:
+    'border-status-verified-border bg-status-verified-bg text-status-verified dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200',
+  neutral:
+    'border-border bg-surface text-ink-secondary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
 const VARIANT_ICONS: Record<BadgeVariant, React.ReactNode> = {

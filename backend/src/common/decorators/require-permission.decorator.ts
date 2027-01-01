@@ -18,6 +18,8 @@ export interface AuthenticatedUser {
     scopeId: string | null;
   }>;
   sessionId: string;
+  allFacultiesAccess?: boolean;
+  authorizedFaculties?: Array<{ id: string; code: string; name: string }>;
 }
 
 export const RequirePermission = (permission: string) =>

@@ -60,4 +60,43 @@ export class NotificationsService {
 
     return { updatedCount: result.count };
   }
+
+  async listDeliveryLogs(query: {
+    page: number;
+    pageSize: number;
+    status?: string;
+    channel?: string;
+  }) {
+    const { page, pageSize, status, channel } = query;
+    const where: Record<string, unknown> = {};
+    if (status) {
+      where.status = status;
+    }
+    if (channel) {
+      where.channel = channel;
+    }
+
+    const [rows, total] = await Promise.all([
+      this.prisma.notificationQueue.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.notificationQueue.count({ where }),
+    ]);
+
+    const data = rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      channel: row.channel,
+      recipient: row.recipient,
+      attempts: row.attempts,
+      sentAt: row.sentAt,
+      errorMessage: row.lastError ?? null,
+      createdAt: row.createdAt,
+    }));
+
+    return { data, total, page, pageSize };
+  }
 }

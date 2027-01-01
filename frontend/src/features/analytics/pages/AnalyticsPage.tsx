@@ -14,6 +14,7 @@ import { formatCount, formatPercent } from '@/lib/utils';
 import { PageHeader } from '@/layouts/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, MetricCard } from '@/components/ui/Card';
+import { SkeletonBlock, SkeletonReveal } from '@/components/ui/SkeletonReveal';
 import { useToast } from '@/components/ui/Toast';
 
 interface AnalyticsOverview {
@@ -151,40 +152,46 @@ export function AnalyticsPage() {
             <CardTitle>Grade distribution</CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-7 animate-pulse rounded-control bg-surface" />
-                ))}
-              </div>
-            ) : buckets.length === 0 ? (
-              <p className="text-[13px] text-ink-secondary">
-                No graded records available yet.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {buckets.map((b) => {
-                  const widthPct = Math.round((b.count / maxCount) * 100);
-                  return (
-                    <div key={b.gradeLetter} className="space-y-1">
-                      <div className="flex items-center justify-between text-[13px]">
-                        <span className="font-medium text-ink-primary">{b.gradeLetter}</span>
-                        <span className="tabular-nums text-ink-secondary">
-                          {formatCount(b.count)}
-                          {b.percentage !== undefined ? ` (${formatPercent(b.percentage)})` : ''}
-                        </span>
+            <SkeletonReveal
+              loading={isLoading}
+              ariaLabel="Loading grade distribution"
+              skeleton={
+                <div className="space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <SkeletonBlock key={i} className="h-7 w-full rounded-control" />
+                  ))}
+                </div>
+              }
+            >
+              {buckets.length === 0 ? (
+                <p className="text-[13px] text-ink-secondary">
+                  No graded records available yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {buckets.map((b) => {
+                    const widthPct = Math.round((b.count / maxCount) * 100);
+                    return (
+                      <div key={b.gradeLetter} className="space-y-1">
+                        <div className="flex items-center justify-between text-[13px]">
+                          <span className="font-medium text-ink-primary">{b.gradeLetter}</span>
+                          <span className="tabular-nums text-ink-secondary">
+                            {formatCount(b.count)}
+                            {b.percentage !== undefined ? ` (${formatPercent(b.percentage)})` : ''}
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface">
+                          <div
+                            className="h-full rounded-full bg-brand-primary transition-[width]"
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface">
-                        <div
-                          className="h-full rounded-full bg-brand-primary transition-[width]"
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+            </SkeletonReveal>
           </CardContent>
         </Card>
 

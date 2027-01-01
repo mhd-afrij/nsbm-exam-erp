@@ -1,5 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { paginationSchema } from '@nsbm/shared';
 import { HttpRequest, HttpResponse } from '../../common/types/http.types';
 import { z } from 'zod';
 import {
@@ -7,6 +22,7 @@ import {
   CurrentUser,
   Public,
 } from '../../common/decorators/require-permission.decorator';
+import { ZodValidationPipe } from '../users/zod-validation.pipe';
 import { AuthService, CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from './auth.service';
 
 const loginBodySchema = z.object({
@@ -18,6 +34,10 @@ const loginBodySchema = z.object({
 const mfaVerifySchema = z.object({
   code: z.string().trim().min(6).max(10),
   secret: z.string().trim().min(1).optional(),
+});
+
+const loginHistoryQuerySchema = paginationSchema.extend({
+  userId: z.string().uuid().optional(),
 });
 
 @Controller('auth')
@@ -79,7 +99,7 @@ export class AuthController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const rawToken = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
-    await this.authService.logout(rawToken, user?.sessionId);
+    await this.authService.logout(rawToken, user?.sessionId, user?.id);
 
     res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
     res.clearCookie(CSRF_COOKIE_NAME, { path: '/' });
@@ -115,5 +135,36 @@ export class AuthController {
   async verifyMfa(@CurrentUser('id') userId: string, @Body() body: unknown) {
     const parsed = mfaVerifySchema.parse(body);
     return this.authService.verifyMfa(userId, parsed.code, parsed.secret);
+  }
+
+  @Get('sessions')
+  async listSessions(@CurrentUser() user: AuthenticatedUser | undefined) {
+    if (!user) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.authService.listSessions(user);
+  }
+
+  @Delete('sessions/:id')
+  async revokeSession(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ) {
+    if (!user) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.authService.revokeSession(id, user);
+  }
+
+  @Get('login-history')
+  async getLoginHistory(
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Query(new ZodValidationPipe(loginHistoryQuerySchema))
+    query: z.infer<typeof loginHistoryQuerySchema>,
+  ) {
+    if (!user) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.authService.getLoginHistory(user, query);
   }
 }

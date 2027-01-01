@@ -1,24 +1,23 @@
-# NSBM Exam & Grading ERP
+# NSBM Exam and Grading ERP
 
-Monorepo scaffold for the NSBM Green University examination and grading system.
-Planning reference: "NSBM Exam & Grading ERP: planning pack" (Docs).
+Monorepo for the NSBM Green University examination, grading, and analytics system.
 
 ## Layout
-- apps/web       Next.js frontend (role-based screens)
-- apps/api       NestJS API (one module per domain, guards for RBAC)
-- apps/worker    BullMQ worker (email, PDFs, bulk uploads, scheduled jobs)
-- packages/shared Zod schemas, roles, permissions, constants shared by all apps
-- tests/e2e      Playwright end-to-end tests
-- docs           Architecture, decisions, API notes
-- infra          Docker and deployment files
-- scripts        Setup and maintenance scripts
 
-## Status
-Scaffold only. No business logic is implemented yet. Phase 0 (repository discovery) comes first.
+- `frontend/`: Vite, React 18, TypeScript, Tailwind CSS, and React Router application (`@nsbm/frontend`).
+- `backend/`: NestJS 10 REST API under `/api/v1` with Prisma and RBAC guards (`@nsbm/backend`).
+- `database/`: PostgreSQL schema (61 models), SQL migrations, and seed script.
+- `shared/`: Shared TypeScript constants, roles, permissions, and Zod schemas (`@nsbm/shared`).
+- `storage/`: Local fallback directories for papers, appeals, transcripts, and admission cards.
+- `infrastructure/`: Dockerfiles, Nginx config, PostgreSQL init script, Redis config, and deployment notes.
+- `docs/`: Product, technical, schema, UI/UX, and implementation specs.
+- `tests/e2e/`: Playwright end-to-end specs.
 
-## Quick start (after Phase 0)
-1. cp .env.example .env and fill values from your secret manager
-2. docker compose up -d postgres redis minio
-3. npm install
-4. npm run db:migrate
-5. npm run dev
+## Quick start
+
+1. Copy `.env.example` to `.env` and set local database and session secrets.
+2. Start PostgreSQL, Redis, MinIO, and Mailpit (`docker compose up -d` or local services).
+3. Install dependencies with `npm install`.
+4. Build `@nsbm/shared` with `npm run build --workspace=@nsbm/shared`.
+5. Run migrations and seed the database with `npm run db:migrate` and `npm run db:seed`.
+6. Start the backend (`npm run dev:api` on port `3001`) and frontend (`npm run dev:web` on port `5173`).

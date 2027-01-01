@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { loginSchema, mfaVerifySchema, type LoginInput, type MfaVerifyInput } from '@nsbm/shared';
 import { ApiError, apiPost } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -30,6 +30,7 @@ export function LoginPage() {
   const [pendingEmail, setPendingEmail] = React.useState<string>('');
   const [formError, setFormError] = React.useState<string | null>(null);
   const [resetSent, setResetSent] = React.useState<boolean>(false);
+  const [showPassword, setShowPassword] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     if (!authLoading && user) {
@@ -110,11 +111,15 @@ export function LoginPage() {
       <div className="w-full max-w-[420px]">
         {/* Brand Header */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-card bg-brand-primary text-[20px] font-bold text-white shadow-sm">
-            N
+          <div className="mb-3 rounded-xl bg-white px-4 py-2 shadow-sm ring-1 ring-border/60">
+            <img
+              src="/nsbm-logo.png"
+              alt="NSBM Green University Town"
+              className="h-14 w-auto object-contain"
+            />
           </div>
           <h1 className="text-[24px] font-semibold leading-[1.3] text-ink-primary">
-            NSBM Exam &amp; Grading ERP
+            Exam &amp; Grading ERP
           </h1>
           <p className="mt-1 text-[14px] text-ink-secondary">
             Examinations Division &middot; Green University Town
@@ -158,10 +163,25 @@ export function LoginPage() {
 
                 <Input
                   label="Password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
                   error={loginForm.formState.errors.password?.message}
+                  rightElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  }
                   {...loginForm.register('password')}
                 />
 

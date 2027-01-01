@@ -10,6 +10,12 @@ export interface AuthRoleAssignment {
   scopeName?: string | null;
 }
 
+export interface AuthorizedFaculty {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -18,6 +24,8 @@ export interface AuthUser {
   mfaEnabled?: boolean;
   roles: AuthRoleAssignment[];
   permissions: Permission[];
+  allFacultiesAccess: boolean;
+  authorizedFaculties: AuthorizedFaculty[];
 }
 
 interface AuthContextValue {
@@ -33,6 +41,70 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+interface RawAuthScope {
+  roleCode: Role;
+  scopeType: ScopeType;
+  scopeId?: string | null;
+}
+
+interface RawAuthUser extends Omit<AuthUser, 'roles' | 'allFacultiesAccess' | 'authorizedFaculties'> {
+  roles: Array<AuthRoleAssignment | Role>;
+  scopes?: RawAuthScope[];
+  allFacultiesAccess?: boolean;
+  authorizedFaculties?: AuthorizedFaculty[];
+}
+
+const ALL_FACULTIES_ROLES = new Set<Role>([
+  'SUPER_ADMIN',
+  'ADMIN',
+  'HEAD_OF_EXAMINATIONS',
+  'EXAMINATION_OFFICER',
+  'FINANCE_OFFICER',
+  'ACADEMIC_OFFICER',
+]);
+
+function normalizeAuthUser(raw: RawAuthUser): AuthUser {
+  let roles: AuthRoleAssignment[];
+  if (Array.isArray(raw.scopes) && raw.scopes.length > 0) {
+    roles = raw.scopes.map((s) => ({
+      role: s.roleCode,
+      scopeType: s.scopeType,
+      scopeId: s.scopeId ?? null,
+    }));
+  } else if (Array.isArray(raw.roles)) {
+    roles = raw.roles.map((r) =>
+      typeof r === 'string'
+        ? { role: r, scopeType: 'university' as ScopeType, scopeId: null }
+        : r,
+    );
+  } else {
+    roles = [];
+  }
+
+  const allFacultiesAccess =
+    typeof raw.allFacultiesAccess === 'boolean'
+      ? raw.allFacultiesAccess
+      : roles.some(
+          (r) => r.scopeType === 'university' || ALL_FACULTIES_ROLES.has(r.role),
+        );
+
+  const authorizedFaculties: AuthorizedFaculty[] = Array.isArray(raw.authorizedFaculties)
+    ? raw.authorizedFaculties
+    : [];
+
+  return {
+    id: raw.id,
+    email: raw.email,
+    fullName: raw.fullName,
+    status: raw.status,
+    mfaEnabled: raw.mfaEnabled,
+    roles,
+    permissions: raw.permissions ?? [],
+    allFacultiesAccess,
+    authorizedFaculties,
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -42,7 +114,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
     try {
-      const me = await apiGet<AuthUser>('/api/v1/auth/me');
+      const raw = await apiGet<RawAuthUser>('/api/v1/auth/me');
+      const me = normalizeAuthUser(raw);
       setUser(me);
       return me;
     } catch (err) {
