@@ -18,6 +18,9 @@ services:
       MINIO_ROOT_PASSWORD: change-me-long
     ports: ["9000:9000", "9001:9001"]
     volumes: [miniodata:/data]
+  mailpit:
+    image: axllent/mailpit
+    ports: ["1025:1025", "8025:8025"]
 volumes:
   pgdata:
   miniodata:

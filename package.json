@@ -11,5 +11,8 @@
     "test": "npm run test --workspaces --if-present",
     "db:migrate": "npm run migrate --workspace apps/api"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
 }
