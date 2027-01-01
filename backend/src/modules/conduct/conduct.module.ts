@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ConductController } from './conduct.controller';
+import { ConductService } from './conduct.service';
 
-// Domain module: conduct. Structure per module: conduct.module.ts, conduct.controller.ts, conduct.service.ts, conduct.schemas.ts, conduct.test.ts
-@Module({})
+@Module({
+  controllers: [ConductController],
+  providers: [ConductService],
+  exports: [ConductService],
+})
 export class ConductModule {}
