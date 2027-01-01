@@ -1,0 +1,95 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: PostgreSQL & Redis Integration Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nsbm_erp_test
+          POSTGRES_USER: erp_test
+          POSTGRES_PASSWORD: erp_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U erp_test -d nsbm_erp_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://erp_test:erp_test_password@localhost:5432/nsbm_erp_test
+      REDIS_URL: redis://localhost:6379
+      API_PORT: 3001
+      APP_URL: http://localhost:5173
+      JWT_SECRET: ci-integration-jwt-secret-not-for-production
+      SETTINGS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      ENFORCE_MFA: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=database/prisma/schema.prisma
+
+      - name: Build @nsbm/shared
+        run: npm run build --workspace=@nsbm/shared
+
+      - name: Deploy Prisma migrations to isolated test DB
+        run: npx prisma migrate deploy --schema=database/prisma/schema.prisma
+
+      - name: Seed test database
+        run: npm run seed --workspace=@nsbm/backend
+
+      - name: Verify Redis connectivity
+        run: node -e "const net=require('net');const s=net.connect(6379,'127.0.0.1',()=>{s.write('PING\r\n');});s.on('data',d=>{console.log(d.toString().trim());s.end();process.exit(d.toString().includes('PONG')?0:1);});s.on('error',e=>{console.error(e);process.exit(1);});"
+
+      - name: Run integration tests
+        run: npm run test:integration --workspace=@nsbm/backend
+
+      - name: Upload integration test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: backend/coverage
+          retention-days: 7
+          if-no-files-found: ignore

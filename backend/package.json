@@ -13,6 +13,8 @@
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "jest --config test/jest.config.js",
+    "test:coverage": "jest --config test/jest.config.js --coverage",
+    "test:integration": "jest --config test/jest.integration.config.js",
     "migrate": "prisma migrate deploy --schema=../database/prisma/schema.prisma",
     "seed": "prisma db seed"
   },
