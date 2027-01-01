@@ -1,0 +1,21 @@
+{
+  "name": "@nsbm/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "echo unit tests added in Phase 1"
+  },
+  "dependencies": {
+    "@nsbm/shared": "0.1.0",
+    "next": "^14.2.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": { "typescript": "^5.5.0", "@types/react": "^18.3.0" }
+}

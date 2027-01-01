@@ -1,0 +1,11 @@
+// Planning pack section 4 holds the full table list. Models are added per phase.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Phase 1 starts with: User, Role, Permission, UserRole, Session, AuditLog
