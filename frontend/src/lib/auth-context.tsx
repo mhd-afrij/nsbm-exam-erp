@@ -10,6 +10,12 @@ export interface AuthRoleAssignment {
   scopeName?: string | null;
 }
 
+export interface AuthorizedFaculty {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -18,6 +24,8 @@ export interface AuthUser {
   mfaEnabled?: boolean;
   roles: AuthRoleAssignment[];
   permissions: Permission[];
+  allFacultiesAccess: boolean;
+  authorizedFaculties: AuthorizedFaculty[];
 }
 
 interface AuthContextValue {
@@ -39,10 +47,21 @@ interface RawAuthScope {
   scopeId?: string | null;
 }
 
-interface RawAuthUser extends Omit<AuthUser, 'roles'> {
+interface RawAuthUser extends Omit<AuthUser, 'roles' | 'allFacultiesAccess' | 'authorizedFaculties'> {
   roles: Array<AuthRoleAssignment | Role>;
   scopes?: RawAuthScope[];
+  allFacultiesAccess?: boolean;
+  authorizedFaculties?: AuthorizedFaculty[];
 }
+
+const ALL_FACULTIES_ROLES = new Set<Role>([
+  'SUPER_ADMIN',
+  'ADMIN',
+  'HEAD_OF_EXAMINATIONS',
+  'EXAMINATION_OFFICER',
+  'FINANCE_OFFICER',
+  'ACADEMIC_OFFICER',
+]);
 
 function normalizeAuthUser(raw: RawAuthUser): AuthUser {
   let roles: AuthRoleAssignment[];
@@ -61,6 +80,18 @@ function normalizeAuthUser(raw: RawAuthUser): AuthUser {
   } else {
     roles = [];
   }
+
+  const allFacultiesAccess =
+    typeof raw.allFacultiesAccess === 'boolean'
+      ? raw.allFacultiesAccess
+      : roles.some(
+          (r) => r.scopeType === 'university' || ALL_FACULTIES_ROLES.has(r.role),
+        );
+
+  const authorizedFaculties: AuthorizedFaculty[] = Array.isArray(raw.authorizedFaculties)
+    ? raw.authorizedFaculties
+    : [];
+
   return {
     id: raw.id,
     email: raw.email,
@@ -69,6 +100,8 @@ function normalizeAuthUser(raw: RawAuthUser): AuthUser {
     mfaEnabled: raw.mfaEnabled,
     roles,
     permissions: raw.permissions ?? [],
+    allFacultiesAccess,
+    authorizedFaculties,
   };
 }
 

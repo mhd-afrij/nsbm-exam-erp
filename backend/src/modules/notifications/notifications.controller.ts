@@ -8,6 +8,8 @@ import {
   Query,
   UnauthorizedException,
 } from '@nestjs/common';
+import { paginationSchema } from '@nsbm/shared';
+import { z } from 'zod';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -18,6 +20,11 @@ import {
   listNotificationsQuerySchema,
 } from './notifications.schemas';
 import { NotificationsService } from './notifications.service';
+
+const listDeliveryLogsQuerySchema = paginationSchema.extend({
+  status: z.string().trim().min(1).max(50).optional(),
+  channel: z.string().trim().min(1).max(50).optional(),
+});
 
 @Controller('notifications')
 export class NotificationsController {
@@ -33,6 +40,18 @@ export class NotificationsController {
       throw new UnauthorizedException('Authentication required');
     }
     return this.notificationsService.listForUser(user.id, query);
+  }
+
+  @Get('delivery-logs')
+  listDeliveryLogs(
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Query(new ZodValidationPipe(listDeliveryLogsQuerySchema))
+    query: z.infer<typeof listDeliveryLogsQuerySchema>,
+  ) {
+    if (!user) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.notificationsService.listDeliveryLogs(query);
   }
 
   @Patch(':id/read')

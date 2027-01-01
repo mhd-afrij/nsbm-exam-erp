@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { AuthenticatedUser } from '../../common/decorators/require-permission.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -83,7 +83,22 @@ export class ReportsService {
     };
   }
 
-  async getFilterOptions() {
+  private assertFacultyAccess(
+    user: AuthenticatedUser | undefined,
+    facultyId?: string,
+  ): void {
+    if (
+      user?.allFacultiesAccess === false &&
+      facultyId &&
+      !(user.authorizedFaculties ?? []).some((f) => f.id === facultyId)
+    ) {
+      throw new ForbiddenException(
+        'Access to the requested faculty is not authorized',
+      );
+    }
+  }
+
+  async getFilterOptions(user?: AuthenticatedUser) {
     const [
       academicYears,
       semesters,
@@ -143,7 +158,12 @@ export class ReportsService {
         academicYearId: s.academicYearId,
         semesterNumber: s.semesterNumber,
       })),
-      faculties,
+      faculties:
+        user?.allFacultiesAccess === false && user.authorizedFaculties
+          ? faculties.filter((f) =>
+              user.authorizedFaculties!.some((af) => af.id === f.id),
+            )
+          : faculties,
       departments,
       programmes,
       courses,
@@ -158,6 +178,7 @@ export class ReportsService {
     user: AuthenticatedUser,
     query: DashboardAnalyticsQuery,
   ) {
+    this.assertFacultyAccess(user, query.facultyId);
     const activeRole = query.roleView || user.roles[0] || 'ADMIN';
     const now = new Date();
 
@@ -814,6 +835,7 @@ export class ReportsService {
   }
 
   async getDrillDown(user: AuthenticatedUser, query: DrillDownQuery) {
+    this.assertFacultyAccess(user, query.facultyId);
     const skip = (query.page - 1) * query.pageSize;
     const take = query.pageSize;
 

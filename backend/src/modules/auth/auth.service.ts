@@ -2,9 +2,12 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PERMISSIONS } from '@nsbm/shared';
+import { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, createHmac, randomBytes } from 'crypto';
 import { authenticator } from 'otplib';
@@ -44,7 +47,7 @@ export class AuthService {
     return Number.isFinite(raw) && raw > 0 ? raw : 30;
   }
 
-  private mapAuthenticatedUser(
+  private async buildAuthenticatedUser(
     user: {
       id: string;
       email: string;
@@ -68,7 +71,7 @@ export class AuthService {
       }>;
     },
     sessionId: string,
-  ): AuthenticatedUser {
+  ): Promise<AuthenticatedUser> {
     const roleSet = new Set<string>();
     const permissionSet = new Set<string>();
     const scopes: AuthenticatedUser['scopes'] = [];
@@ -87,6 +90,124 @@ export class AuthService {
       }
     }
 
+    const roles = Array.from(roleSet);
+    const allFacultiesRoles = new Set([
+      'SUPER_ADMIN',
+      'ADMIN',
+      'HEAD_OF_EXAMINATIONS',
+      'EXAMINATION_OFFICER',
+      'ACADEMIC_OFFICER',
+    ]);
+    const allFacultiesAccess =
+      roles.some((role) => allFacultiesRoles.has(role)) ||
+      scopes.some((scope) => scope.scopeType === 'university');
+
+    let authorizedFaculties: Array<{ id: string; code: string; name: string }> = [];
+
+    if (allFacultiesAccess) {
+      authorizedFaculties =
+        (await this.prisma.faculty?.findMany?.({
+          where: { deletedAt: null },
+          orderBy: { name: 'asc' },
+          select: { id: true, code: true, name: true },
+        })) ?? [];
+    } else {
+      const facultyIds = new Set<string>();
+      const departmentIds: string[] = [];
+      const programmeIds: string[] = [];
+
+      for (const scope of scopes) {
+        if (!scope.scopeId) continue;
+        if (scope.scopeType === 'faculty') {
+          facultyIds.add(scope.scopeId);
+        } else if (scope.scopeType === 'department') {
+          departmentIds.push(scope.scopeId);
+        } else if (scope.scopeType === 'programme') {
+          programmeIds.push(scope.scopeId);
+        }
+      }
+
+      if (departmentIds.length > 0) {
+        const departments =
+          (await this.prisma.department?.findMany?.({
+            where: { id: { in: departmentIds }, deletedAt: null },
+            select: { facultyId: true },
+          })) ?? [];
+        for (const dept of departments) {
+          if (dept.facultyId) facultyIds.add(dept.facultyId);
+        }
+      }
+
+      if (programmeIds.length > 0) {
+        const programmes =
+          (await this.prisma.programme?.findMany?.({
+            where: { id: { in: programmeIds }, deletedAt: null },
+            select: { department: { select: { facultyId: true } } },
+          })) ?? [];
+        for (const prog of programmes) {
+          if (prog.department?.facultyId) {
+            facultyIds.add(prog.department.facultyId);
+          }
+        }
+      }
+
+      const [student, lecturer] = await Promise.all([
+        this.prisma.student?.findFirst?.({
+          where: { userId: user.id, deletedAt: null },
+          select: {
+            programme: {
+              select: {
+                department: {
+                  select: {
+                    facultyId: true,
+                    faculty: {
+                      select: { id: true, code: true, name: true, deletedAt: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.lecturer?.findFirst?.({
+          where: { userId: user.id, deletedAt: null },
+          select: {
+            department: {
+              select: {
+                facultyId: true,
+                faculty: {
+                  select: { id: true, code: true, name: true, deletedAt: true },
+                },
+              },
+            },
+          },
+        }),
+      ]);
+
+      const studentFaculty = student?.programme?.department?.faculty;
+      if (studentFaculty && !studentFaculty.deletedAt) {
+        facultyIds.add(studentFaculty.id);
+      } else if (student?.programme?.department?.facultyId) {
+        facultyIds.add(student.programme.department.facultyId);
+      }
+
+      const lecturerFaculty = lecturer?.department?.faculty;
+      if (lecturerFaculty && !lecturerFaculty.deletedAt) {
+        facultyIds.add(lecturerFaculty.id);
+      } else if (lecturer?.department?.facultyId) {
+        facultyIds.add(lecturer.department.facultyId);
+      }
+
+      if (facultyIds.size > 0) {
+        authorizedFaculties =
+          (await this.prisma.faculty?.findMany?.({
+            where: { id: { in: Array.from(facultyIds) }, deletedAt: null },
+            orderBy: { name: 'asc' },
+            select: { id: true, code: true, name: true },
+          })) ?? [];
+      }
+    }
+
     return {
       id: user.id,
       email: user.email,
@@ -94,10 +215,12 @@ export class AuthService {
       status: user.status,
       mfaEnabled: Boolean(user.mfaSecret),
       mfaRequired: user.mfaRequired,
-      roles: Array.from(roleSet),
+      roles,
       permissions: Array.from(permissionSet),
       scopes,
       sessionId,
+      allFacultiesAccess,
+      authorizedFaculties,
     };
   }
 
@@ -174,6 +297,13 @@ export class AuthService {
         },
       });
 
+      if (shouldLock) {
+        this.recordAuthAudit(user.id, 'AUTH_LOCKOUT', meta.ipAddress, {
+          email: user.email,
+          failedLoginCount: nextCount,
+        });
+      }
+
       throw new UnauthorizedException({
         code: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password',
@@ -228,9 +358,13 @@ export class AuthService {
       },
     });
 
+    this.recordAuthAudit(user.id, 'AUTH_LOGIN', meta.ipAddress, {
+      sessionId: session.id,
+    });
+
     return {
       mfaRequired: false,
-      user: this.mapAuthenticatedUser(user, session.id),
+      user: await this.buildAuthenticatedUser(user, session.id),
       sessionToken,
       csrfToken: this.generateCsrfToken(sessionToken),
       expiresAt,
@@ -287,15 +421,18 @@ export class AuthService {
         .catch(() => undefined);
     }
 
-    return this.mapAuthenticatedUser(session.user, session.id);
+    return this.buildAuthenticatedUser(session.user, session.id);
   }
 
-  async logout(rawToken?: string, sessionId?: string): Promise<void> {
+  async logout(rawToken?: string, sessionId?: string, userId?: string): Promise<void> {
     const now = new Date();
     if (rawToken) {
       await this.prisma.session.updateMany({
         where: { tokenHash: this.hashToken(rawToken), revokedAt: null },
         data: { revokedAt: now },
+      });
+      this.recordAuthAudit(userId ?? null, 'AUTH_LOGOUT', null, {
+        sessionId: sessionId ?? null,
       });
       return;
     }
@@ -304,6 +441,7 @@ export class AuthService {
         where: { id: sessionId, revokedAt: null },
         data: { revokedAt: now },
       });
+      this.recordAuthAudit(userId ?? null, 'AUTH_LOGOUT', null, { sessionId });
     }
   }
 
@@ -370,5 +508,145 @@ export class AuthService {
     });
 
     return { verified: true };
+  }
+
+  private isSessionAdmin(user: AuthenticatedUser): boolean {
+    return (
+      user.roles.includes('SUPER_ADMIN') ||
+      user.permissions.includes(PERMISSIONS.AUTH_MANAGE_USERS)
+    );
+  }
+
+  private recordAuthAudit(
+    actorId: string | null,
+    action: string,
+    ipAddress?: string | null,
+    after?: Record<string, unknown>,
+  ): void {
+    const auditModel = (this.prisma as unknown as {
+      auditLog?: { create: (args: unknown) => Promise<unknown> };
+    }).auditLog;
+    if (!auditModel?.create) return;
+
+    void auditModel
+      .create({
+        data: {
+          actorId,
+          action,
+          entityType: 'auth',
+          entityId: actorId,
+          after: (after as Prisma.InputJsonValue) ?? Prisma.JsonNull,
+          ipAddress: normalizeIp(ipAddress),
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  async listSessions(user: AuthenticatedUser) {
+    const now = new Date();
+    const where = this.isSessionAdmin(user)
+      ? { revokedAt: null, expiresAt: { gt: now } }
+      : { userId: user.id, revokedAt: null, expiresAt: { gt: now } };
+
+    const sessions = await this.prisma.session.findMany({
+      where,
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        updatedAt: true,
+        lastSeenAt: true,
+        expiresAt: true,
+        ipAddress: true,
+        userAgent: true,
+        revokedAt: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+          },
+        },
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+
+    const data = sessions.map((s) => ({
+      ...s,
+      isCurrent: s.id === user.sessionId,
+    }));
+
+    return { data, total: data.length };
+  }
+
+  async revokeSession(sessionId: string, user: AuthenticatedUser) {
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+      select: { id: true, userId: true, revokedAt: true },
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session ${sessionId} not found`);
+    }
+
+    if (session.userId !== user.id && !this.isSessionAdmin(user)) {
+      throw new ForbiddenException('You can only revoke your own sessions');
+    }
+
+    if (session.revokedAt) {
+      return { revoked: true, id: session.id, revokedAt: session.revokedAt };
+    }
+
+    const revokedAt = new Date();
+    await this.prisma.session.update({
+      where: { id: session.id },
+      data: { revokedAt },
+    });
+
+    return { revoked: true, id: session.id, revokedAt };
+  }
+
+  async getLoginHistory(
+    user: AuthenticatedUser,
+    query: { page: number; pageSize: number; userId?: string },
+  ) {
+    const { page, pageSize, userId } = query;
+    const isAdmin =
+      this.isSessionAdmin(user) ||
+      user.permissions.includes(PERMISSIONS.AUDIT_READ);
+
+    const eventFilter = {
+      OR: [
+        { action: { in: ['AUTH_LOGIN', 'AUTH_LOGOUT', 'AUTH_LOCKOUT'] } },
+        {
+          entityType: 'auth',
+          OR: [
+            { action: { contains: 'login', mode: 'insensitive' as const } },
+            { action: { contains: 'logout', mode: 'insensitive' as const } },
+            { action: { contains: 'lockout', mode: 'insensitive' as const } },
+          ],
+        },
+      ],
+    };
+
+    const targetActorId = isAdmin ? userId : user.id;
+    const where = targetActorId
+      ? { AND: [eventFilter, { actorId: targetActorId }] }
+      : eventFilter;
+
+    const [data, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        include: {
+          actor: { select: { id: true, email: true, fullName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+
+    return { data, total, page, pageSize };
   }
 }

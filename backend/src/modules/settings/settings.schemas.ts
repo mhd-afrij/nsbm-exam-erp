@@ -7,6 +7,16 @@ export const upsertSettingSchema = z.object({
 });
 export type UpsertSettingInput = z.infer<typeof upsertSettingSchema>;
 
+export const rollbackSettingSchema = z.object({
+  versionId: z.string().uuid(),
+});
+export type RollbackSettingInput = z.infer<typeof rollbackSettingSchema>;
+
+export const exportSettingsSchema = z.object({
+  categories: z.array(z.string().trim().min(1)).optional(),
+});
+export type ExportSettingsInput = z.infer<typeof exportSettingsSchema>;
+
 export const gradeScaleEntryInputSchema = z
   .object({
     gradeLetter: z.string().trim().min(1).max(10),

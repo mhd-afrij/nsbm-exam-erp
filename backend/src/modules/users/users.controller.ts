@@ -10,7 +10,10 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  CurrentUser,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import {
   CreateUserInput,
   ListUsersQuery,
@@ -73,8 +76,9 @@ export class UsersController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(replaceUserRolesSchema))
     body: ReplaceUserRolesInput,
+    @CurrentUser('id') actorId?: string,
   ) {
-    return this.usersService.replaceUserRoles(id, body.roles);
+    return this.usersService.replaceUserRoles(id, body.roles, actorId);
   }
 
   @Post(':id/roles')
@@ -83,8 +87,9 @@ export class UsersController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(roleAssignmentSchema))
     body: RoleAssignmentInput,
+    @CurrentUser('id') actorId?: string,
   ) {
-    return this.usersService.assignUserRole(id, body);
+    return this.usersService.assignUserRole(id, body, actorId);
   }
 
   @Delete(':id/roles/:userRoleId')
@@ -92,8 +97,9 @@ export class UsersController {
   revokeUserRole(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('userRoleId', new ParseUUIDPipe()) userRoleId: string,
+    @CurrentUser('id') actorId?: string,
   ) {
-    return this.usersService.revokeUserRole(id, userRoleId);
+    return this.usersService.revokeUserRole(id, userRoleId, actorId);
   }
 }
 

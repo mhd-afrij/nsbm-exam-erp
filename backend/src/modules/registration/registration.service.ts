@@ -3,11 +3,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { PERMISSIONS } from '@nsbm/shared';
 import { AuthenticatedUser } from '../../common/decorators/require-permission.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import {
   AllocateSeatingInput,
   CreateRegistrationInput,
@@ -29,7 +31,10 @@ export interface EligibilityEvaluation {
 
 @Injectable()
 export class RegistrationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly settingsService?: SettingsService,
+  ) {}
 
   private isOfficer(user: AuthenticatedUser): boolean {
     return (
@@ -52,6 +57,18 @@ export class RegistrationService {
   }
 
   private async getMinimumAttendancePercent(): Promise<number> {
+    if (this.settingsService) {
+      const examConfig = await this.settingsService.getEffectiveValue<
+        Record<string, unknown>
+      >('settings.examination', {});
+      if (
+        typeof examConfig.minAttendancePercent === 'number' &&
+        Number.isFinite(examConfig.minAttendancePercent)
+      ) {
+        return examConfig.minAttendancePercent;
+      }
+    }
+
     const setting = await this.prisma.systemSetting.findFirst({
       where: { key: ATTENDANCE_SETTING_KEY, deletedAt: null },
       orderBy: { effectiveFrom: 'desc' },

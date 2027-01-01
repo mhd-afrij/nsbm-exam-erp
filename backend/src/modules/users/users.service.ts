@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -144,7 +145,18 @@ export class UsersService {
     return { deleted: true, id };
   }
 
-  async replaceUserRoles(userId: string, roles: RoleAssignmentInput[]) {
+  private assertNotSelfRoleModification(actorId: string | undefined, targetUserId: string): void {
+    if (actorId && actorId === targetUserId) {
+      throw new ForbiddenException('Users cannot modify their own roles or permissions');
+    }
+  }
+
+  async replaceUserRoles(
+    userId: string,
+    roles: RoleAssignmentInput[],
+    actorId?: string,
+  ) {
+    this.assertNotSelfRoleModification(actorId, userId);
     await this.getUser(userId);
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const resolved = await this.resolveRoles(tx, roles);
@@ -168,7 +180,12 @@ export class UsersService {
     });
   }
 
-  async assignUserRole(userId: string, assignment: RoleAssignmentInput) {
+  async assignUserRole(
+    userId: string,
+    assignment: RoleAssignmentInput,
+    actorId?: string,
+  ) {
+    this.assertNotSelfRoleModification(actorId, userId);
     await this.getUser(userId);
     const [resolved] = await this.resolveRoles(this.prisma, [assignment]);
 
@@ -202,7 +219,8 @@ export class UsersService {
     });
   }
 
-  async revokeUserRole(userId: string, userRoleId: string) {
+  async revokeUserRole(userId: string, userRoleId: string, actorId?: string) {
+    this.assertNotSelfRoleModification(actorId, userId);
     const existing = await this.prisma.userRole.findFirst({
       where: { id: userRoleId, userId, deletedAt: null },
     });
