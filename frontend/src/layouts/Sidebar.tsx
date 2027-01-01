@@ -2,6 +2,8 @@ import * as React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Award,
+  BarChart3,
+  Bell,
   BookOpen,
   Building,
   Building2,
@@ -11,10 +13,14 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  FileCheck2,
   FileText,
+  Gavel,
   GraduationCap,
   LayoutDashboard,
+  LineChart,
   MoreHorizontal,
+  ScrollText,
   Settings,
   ShieldCheck,
   UserCheck,
@@ -140,6 +146,38 @@ export const NAV_ITEMS: NavItem[] = [
       PERMISSIONS.GRADE_APPROVE,
       PERMISSIONS.GRADE_CORRECT,
     ],
+  },
+  {
+    label: 'Results',
+    href: '/results',
+    icon: FileCheck2,
+  },
+  {
+    label: 'Appeals',
+    href: '/appeals',
+    icon: Gavel,
+  },
+  {
+    label: 'Transcripts',
+    href: '/transcripts',
+    icon: ScrollText,
+  },
+  {
+    label: 'Reports',
+    href: '/reports',
+    icon: BarChart3,
+    permissions: [PERMISSIONS.REPORT_VIEW],
+  },
+  {
+    label: 'Analytics',
+    href: '/analytics',
+    icon: LineChart,
+    permissions: [PERMISSIONS.REPORT_VIEW],
+  },
+  {
+    label: 'Notifications',
+    href: '/notifications',
+    icon: Bell,
   },
   {
     label: 'Audit log',

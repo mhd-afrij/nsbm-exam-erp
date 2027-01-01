@@ -20,6 +20,12 @@ import { PapersPage } from '@/features/papers/pages/PapersPage';
 import { ConductPage } from '@/features/conduct/pages/ConductPage';
 import { GradingPage } from '@/features/grading/pages/GradingPage';
 import { VerificationPage } from '@/features/verification/pages/VerificationPage';
+import { ResultsPage } from '@/features/results/pages/ResultsPage';
+import { AppealsPage } from '@/features/appeals/pages/AppealsPage';
+import { TranscriptsPage } from '@/features/transcripts/pages/TranscriptsPage';
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
+import { ReportsPage } from '@/features/reports/pages/ReportsPage';
+import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage';
 import { AuditPage } from '@/features/audit/pages/AuditPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 
@@ -77,6 +83,23 @@ export const router = createBrowserRouter([
               </RoleGuard>
             ),
           },
+          {
+            path: '/reports',
+            element: (
+              <RoleGuard permissions={[PERMISSIONS.REPORT_VIEW]}>
+                <ReportsPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/analytics',
+            element: (
+              <RoleGuard permissions={[PERMISSIONS.REPORT_VIEW]}>
+                <AnalyticsPage />
+              </RoleGuard>
+            ),
+          },
+          { path: '/notifications', element: <NotificationsPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },
@@ -208,6 +231,9 @@ export const router = createBrowserRouter([
               </RoleGuard>
             ),
           },
+          { path: '/results', element: <ResultsPage /> },
+          { path: '/appeals', element: <AppealsPage /> },
+          { path: '/transcripts', element: <TranscriptsPage /> },
         ],
       },
     ],
