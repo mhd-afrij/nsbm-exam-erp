@@ -330,7 +330,7 @@ describe('Phase 2 Registration, Admission Cards & Seating', () => {
         studentId: STUDENT_ID,
         status: 'approved',
       });
-      prisma.admissionCard.create.mockImplementation(async ({ data }) => ({
+      prisma.admissionCard.create.mockImplementation(async ({ data }: { data: Record<string, any> }) => ({
         id: 'card-1',
         ...data,
         revokedAt: null,
@@ -375,7 +375,7 @@ describe('Phase 2 Registration, Admission Cards & Seating', () => {
         { id: 'r3', studentId: STUDENT_3_ID, status: 'approved' },
       ]);
       let seq = 1;
-      prisma.seatingAllocation.create.mockImplementation(async ({ data }) => ({
+      prisma.seatingAllocation.create.mockImplementation(async ({ data }: { data: Record<string, any> }) => ({
         id: `seat-${seq++}`,
         ...data,
       }));

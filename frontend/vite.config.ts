@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      '@nsbm/shared': path.resolve(__dirname, '../packages/shared/src/index.ts'),
+      '@nsbm/shared': path.resolve(__dirname, '../shared/src/index.ts'),
     },
   },
   server: {
