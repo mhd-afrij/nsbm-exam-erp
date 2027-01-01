@@ -1,15 +1,20 @@
 {
-  "name": "@nsbm/api",
+  "name": "@nsbm/backend",
   "version": "0.1.0",
   "private": true,
+  "prisma": {
+    "schema": "../database/prisma/schema.prisma",
+    "seed": "ts-node --project tsconfig.json ../database/prisma/seed.ts"
+  },
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "lint": "eslint src",
+    "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "migrate": "prisma migrate deploy"
+    "test": "jest --config test/jest.config.js",
+    "migrate": "prisma migrate deploy --schema=../database/prisma/schema.prisma",
+    "seed": "prisma db seed"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",

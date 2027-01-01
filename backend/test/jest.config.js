@@ -5,7 +5,7 @@ module.exports = {
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }],
   },
   moduleNameMapper: {
-    '^@nsbm/shared$': '<rootDir>/../../packages/shared/src/index.ts',
+    '^@nsbm/shared$': '<rootDir>/../shared/src/index.ts',
   },
   testEnvironment: 'node',
 };
