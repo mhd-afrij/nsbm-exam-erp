@@ -1,0 +1,135 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { Permission, Role, ScopeType } from '@nsbm/shared';
+import { ApiError, apiGet, apiPost } from './api-client';
+
+export interface AuthRoleAssignment {
+  id?: string;
+  role: Role;
+  scopeType: ScopeType;
+  scopeId?: string | null;
+  scopeName?: string | null;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  status: 'active' | 'locked' | 'disabled';
+  mfaEnabled?: boolean;
+  roles: AuthRoleAssignment[];
+  permissions: Permission[];
+}
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  isLoading: boolean;
+  error: string | null;
+  refreshUser: () => Promise<AuthUser | null>;
+  logout: () => Promise<void>;
+  hasPermission: (permission: Permission | string) => boolean;
+  hasAnyPermission: (permissions: readonly (Permission | string)[]) => boolean;
+  hasRole: (role: Role) => boolean;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const me = await apiGet<AuthUser>('/api/v1/auth/me');
+      setUser(me);
+      return me;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        return null;
+      }
+      const message =
+        err instanceof Error ? err.message : 'Unable to verify your session.';
+      setError(message);
+      setUser(null);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshUser();
+  }, [refreshUser]);
+
+  const logout = useCallback(async () => {
+    try {
+      await apiPost('/api/v1/auth/logout');
+    } catch {
+      // Clear client state even if session already expired
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  const permissionSet = useMemo(() => {
+    return new Set<string>(user?.permissions ?? []);
+  }, [user]);
+
+  const isSuperAdmin = useMemo(() => {
+    return user?.roles?.some((r) => r.role === 'SUPER_ADMIN') ?? false;
+  }, [user]);
+
+  const hasPermission = useCallback(
+    (permission: Permission | string) => {
+      if (!user) return false;
+      if (isSuperAdmin) return true;
+      return permissionSet.has(permission);
+    },
+    [user, isSuperAdmin, permissionSet],
+  );
+
+  const hasAnyPermission = useCallback(
+    (permissions: readonly (Permission | string)[]) => {
+      if (!user) return false;
+      if (isSuperAdmin) return true;
+      return permissions.some((p) => permissionSet.has(p));
+    },
+    [user, isSuperAdmin, permissionSet],
+  );
+
+  const hasRole = useCallback(
+    (role: Role) => {
+      return user?.roles?.some((r) => r.role === role) ?? false;
+    },
+    [user],
+  );
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      isLoading,
+      error,
+      refreshUser,
+      logout,
+      hasPermission,
+      hasAnyPermission,
+      hasRole,
+    }),
+    [user, isLoading, error, refreshUser, logout, hasPermission, hasAnyPermission, hasRole],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
+}
