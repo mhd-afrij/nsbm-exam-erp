@@ -1,3 +1,0 @@
-# Production image for the API. Filled in during Phase 6.
-FROM node:22-alpine
-WORKDIR /app
