@@ -1,63 +1,166 @@
 import * as React from 'react';
 import {
+  AlertCircle,
+  BarChart3,
   Download,
+  FileSpreadsheet,
+  Info,
   Maximize2,
   Minimize2,
   Table2,
-  BarChart3,
-  AlertCircle,
+  X,
 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import * as Tooltip from '@radix-ui/react-tooltip';
 import { cn } from '@/lib/utils';
-import {
-  exportDataToJson,
-  exportRowsToCsv,
-  exportRowsToExcelTsv,
-} from '../utils/exportUtils';
+import { exportRowsToCsv } from '../utils/exportUtils';
 
-interface ChartCardProps {
+export interface ChartTypeOption {
+  value: string;
+  label: string;
+}
+
+export interface ChartCardProps {
   title: string;
   subtitle?: string;
+  infoTooltip?: string;
   isLoading?: boolean;
   error?: string | null;
   isEmpty?: boolean;
   emptyMessage?: string;
   tableRows?: Array<Record<string, unknown>>;
   exportFilename?: string;
+  chartTypes?: ChartTypeOption[];
+  selectedChartType?: string;
+  onChartTypeChange?: (value: string) => void;
   headerActions?: React.ReactNode;
   children: (props: { isFullscreen: boolean }) => React.ReactNode;
   className?: string;
 }
 
+function triggerDownload(url: string, filename: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 export function ChartCard({
   title,
   subtitle,
+  infoTooltip,
   isLoading = false,
   error = null,
   isEmpty = false,
-  emptyMessage = 'No records match the current filters.',
+  emptyMessage = 'No examination records available for the selected academic period.',
   tableRows,
   exportFilename = 'nsbm-analytics',
+  chartTypes,
+  selectedChartType,
+  onChartTypeChange,
   headerActions,
   children,
   className,
 }: ChartCardProps) {
   const [viewMode, setViewMode] = React.useState<'chart' | 'table'>('chart');
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const chartContainerRef = React.useRef<HTMLDivElement | null>(null);
 
-  const renderTable = () => {
+  const handleExportPng = React.useCallback(() => {
+    const container = chartContainerRef.current;
+    if (!container) return;
+
+    const canvas = container.querySelector('canvas');
+    if (canvas) {
+      const dataUrl = canvas.toDataURL('image/png');
+      triggerDownload(dataUrl, `${exportFilename}.png`);
+      return;
+    }
+
+    const svg = container.querySelector('svg');
+    if (svg) {
+      const serializer = new XMLSerializer();
+      const svgString = serializer.serializeToString(svg);
+      const svgBlob = new Blob([svgString], {
+        type: 'image/svg+xml;charset=utf-8',
+      });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.onload = () => {
+        const rect = svg.getBoundingClientRect();
+        const offscreen = document.createElement('canvas');
+        offscreen.width = Math.max(600, Math.round(rect.width * 2));
+        offscreen.height = Math.max(320, Math.round(rect.height * 2));
+        const ctx = offscreen.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+          ctx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
+          triggerDownload(offscreen.toDataURL('image/png'), `${exportFilename}.png`);
+        }
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+  }, [exportFilename]);
+
+  const handleExportSvg = React.useCallback(() => {
+    const container = chartContainerRef.current;
+    if (!container) return;
+
+    const svg = container.querySelector('svg');
+    if (svg) {
+      const serializer = new XMLSerializer();
+      const svgString = serializer.serializeToString(svg);
+      const blob = new Blob([svgString], {
+        type: 'image/svg+xml;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `${exportFilename}.svg`);
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    const canvas = container.querySelector('canvas');
+    if (canvas) {
+      const dataUrl = canvas.toDataURL('image/png');
+      const w = canvas.width || 800;
+      const h = canvas.height || 400;
+      const svgWrapped = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${dataUrl}" width="${w}" height="${h}"/></svg>`;
+      const blob = new Blob([svgWrapped], {
+        type: 'image/svg+xml;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `${exportFilename}.svg`);
+      URL.revokeObjectURL(url);
+    }
+  }, [exportFilename]);
+
+  const renderTable = (fullscreen: boolean) => {
     if (!tableRows || tableRows.length === 0) {
       return (
-        <div className="flex h-56 items-center justify-center text-[13px] text-ink-muted">
-          No tabular rows available for this view.
+        <div
+          className={cn(
+            'flex items-center justify-center text-[13px] text-[#718096]',
+            fullscreen ? 'h-[440px]' : 'h-[260px]',
+          )}
+        >
+          {emptyMessage}
         </div>
       );
     }
     const headers = Object.keys(tableRows[0]);
     return (
-      <div className="max-h-72 overflow-auto rounded-lg border border-border dark:border-slate-800">
+      <div
+        className={cn(
+          'overflow-auto rounded-lg border border-[#E7ECF2]',
+          fullscreen ? 'max-h-[440px]' : 'h-[260px]',
+        )}
+      >
         <table className="w-full border-collapse text-left text-[12px]">
-          <thead className="sticky top-0 bg-surface text-ink-secondary dark:bg-slate-800 dark:text-slate-300">
+          <thead className="sticky top-0 bg-[#F5F7FA] text-[#718096]">
             <tr>
               {headers.map((h) => (
                 <th key={h} className="px-3 py-2 font-semibold capitalize">
@@ -66,16 +169,13 @@ export function ChartCard({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border dark:divide-slate-800">
+          <tbody className="divide-y divide-[#E7ECF2]">
             {tableRows.map((row, i) => (
-              <tr
-                key={i}
-                className="hover:bg-surface/60 dark:hover:bg-slate-800/40"
-              >
+              <tr key={i} className="hover:bg-[#F5F7FA]/70">
                 {headers.map((h) => (
                   <td
                     key={h}
-                    className="px-3 py-2 text-ink-primary tabular-nums dark:text-slate-200"
+                    className="px-3 py-2 tabular-nums text-[#172B4D]"
                   >
                     {String(row[h] ?? '—')}
                   </td>
@@ -91,14 +191,24 @@ export function ChartCard({
   const renderBody = (fullscreen: boolean) => {
     if (isLoading) {
       return (
-        <div className="flex h-64 items-center justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+        <div
+          className={cn(
+            'flex items-center justify-center',
+            fullscreen ? 'h-[440px]' : 'h-[260px]',
+          )}
+        >
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#163B65] border-t-transparent" />
         </div>
       );
     }
     if (error) {
       return (
-        <div className="flex h-64 flex-col items-center justify-center gap-2 text-center text-[13px] text-red-600 dark:text-red-400">
+        <div
+          className={cn(
+            'flex flex-col items-center justify-center gap-2 text-center text-[13px] text-[#DC5555]',
+            fullscreen ? 'h-[440px]' : 'h-[260px]',
+          )}
+        >
           <AlertCircle className="h-5 w-5" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -106,40 +216,112 @@ export function ChartCard({
     }
     if (isEmpty) {
       return (
-        <div className="flex h-64 items-center justify-center text-center text-[13px] text-ink-muted dark:text-slate-400">
-          {emptyMessage}
+        <div
+          className={cn(
+            'flex flex-col items-center justify-center gap-2 px-4 text-center text-[13px] text-[#718096]',
+            fullscreen ? 'h-[440px]' : 'h-[260px]',
+          )}
+        >
+          <FileSpreadsheet className="h-6 w-6 text-[#CBD5E1]" aria-hidden="true" />
+          <p className="max-w-xs leading-relaxed">{emptyMessage}</p>
         </div>
       );
     }
     if (viewMode === 'table') {
-      return renderTable();
+      return renderTable(fullscreen);
     }
-    return children({ isFullscreen: fullscreen });
+    return (
+      <div
+        ref={fullscreen ? undefined : chartContainerRef}
+        className={cn(
+          'w-full',
+          fullscreen ? 'min-h-[440px]' : 'min-h-[260px]',
+        )}
+      >
+        {children({ isFullscreen: fullscreen })}
+      </div>
+    );
   };
 
-  const cardHeader = (
-    <div className="flex items-start justify-between gap-2 border-b border-border/70 px-4 py-3 dark:border-slate-800">
-      <div className="min-w-0">
-        <h3 className="truncate text-[14px] font-semibold text-ink-primary dark:text-white">
-          {title}
-        </h3>
+  const renderHeader = (fullscreen: boolean) => (
+    <div className="flex items-start justify-between gap-3 border-b border-[#E7ECF2] px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <h3 className="truncate text-[14px] font-semibold text-[#172B4D]">
+            {title}
+          </h3>
+          {infoTooltip && (
+            <Tooltip.Provider delayDuration={200}>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Info about ${title}`}
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#718096] transition-colors hover:text-[#163B65] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  >
+                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Content
+                    side="top"
+                    sideOffset={6}
+                    className="z-50 max-w-xs rounded-lg border border-[#E7ECF2] bg-[#172B4D] px-3 py-2 text-[12px] leading-snug text-white shadow-md"
+                  >
+                    {infoTooltip}
+                    <Tooltip.Arrow className="fill-[#172B4D]" />
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            </Tooltip.Provider>
+          )}
+        </div>
         {subtitle && (
-          <p className="mt-0.5 truncate text-[12px] text-ink-muted dark:text-slate-400">
+          <p className="mt-0.5 truncate text-[12px] text-[#718096]">
             {subtitle}
           </p>
         )}
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        {chartTypes &&
+          chartTypes.length > 1 &&
+          selectedChartType &&
+          onChartTypeChange && (
+            <select
+              aria-label={`${title} chart type`}
+              value={selectedChartType}
+              onChange={(e) => onChartTypeChange(e.target.value)}
+              className="mr-1 h-7 rounded-md border border-[#E7ECF2] bg-[#F5F7FA] px-2 text-[11px] font-medium text-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            >
+              {chartTypes.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          )}
+
         {headerActions}
+
         {tableRows && tableRows.length > 0 && (
           <button
             type="button"
             onClick={() =>
               setViewMode((m) => (m === 'chart' ? 'table' : 'chart'))
             }
-            title={viewMode === 'chart' ? 'Switch to table' : 'Switch to chart'}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-surface hover:text-ink-primary dark:text-slate-300 dark:hover:bg-slate-800"
+            title={
+              viewMode === 'chart' ? 'Switch to table view' : 'Switch to chart view'
+            }
+            aria-label={
+              viewMode === 'chart' ? 'Switch to table view' : 'Switch to chart view'
+            }
+            className={cn(
+              'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB]',
+              viewMode === 'table'
+                ? 'bg-[#EBF3FB] text-[#163B65]'
+                : 'text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]',
+            )}
           >
             {viewMode === 'chart' ? (
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -149,52 +331,61 @@ export function ChartCard({
           </button>
         )}
 
-        {tableRows && tableRows.length > 0 && (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button
-                type="button"
-                title="Export chart data"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-surface hover:text-ink-primary dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                className="z-50 min-w-[140px] rounded-lg border border-border bg-card p-1 text-[12px] shadow-md dark:border-slate-700 dark:bg-slate-900"
-              >
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              title="Export chart"
+              aria-label={`Export ${title}`}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#718096] transition-colors hover:bg-[#F5F7FA] hover:text-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              sideOffset={4}
+              className="z-50 min-w-[144px] rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] p-1 text-[12px] shadow-lg"
+            >
+              {viewMode === 'chart' && !isEmpty && !isLoading && !error && (
+                <>
+                  <DropdownMenu.Item
+                    onSelect={handleExportPng}
+                    className="cursor-pointer rounded px-2.5 py-1.5 text-[#172B4D] outline-none hover:bg-[#F5F7FA]"
+                  >
+                    Export PNG
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    onSelect={handleExportSvg}
+                    className="cursor-pointer rounded px-2.5 py-1.5 text-[#172B4D] outline-none hover:bg-[#F5F7FA]"
+                  >
+                    Export SVG
+                  </DropdownMenu.Item>
+                </>
+              )}
+              {tableRows && tableRows.length > 0 && (
                 <DropdownMenu.Item
                   onSelect={() => exportRowsToCsv(exportFilename, tableRows)}
-                  className="cursor-pointer rounded px-2.5 py-1.5 text-ink-primary outline-none hover:bg-surface dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="cursor-pointer rounded px-2.5 py-1.5 text-[#172B4D] outline-none hover:bg-[#F5F7FA]"
                 >
                   Export CSV
                 </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  onSelect={() => exportRowsToExcelTsv(exportFilename, tableRows)}
-                  className="cursor-pointer rounded px-2.5 py-1.5 text-ink-primary outline-none hover:bg-surface dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  Export Excel (.xls)
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  onSelect={() => exportDataToJson(exportFilename, tableRows)}
-                  className="cursor-pointer rounded px-2.5 py-1.5 text-ink-primary outline-none hover:bg-surface dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  Export JSON
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        )}
+              )}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
 
         <button
           type="button"
           onClick={() => setIsFullscreen((v) => !v)}
-          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-surface hover:text-ink-primary dark:text-slate-300 dark:hover:bg-slate-800"
+          title={fullscreen ? 'Close fullscreen' : 'Expand fullscreen'}
+          aria-label={fullscreen ? 'Close fullscreen' : 'Expand fullscreen'}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#718096] transition-colors hover:bg-[#F5F7FA] hover:text-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
         >
-          {isFullscreen ? (
+          {fullscreen ? (
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : isFullscreen ? (
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -208,23 +399,23 @@ export function ChartCard({
     <>
       <div
         className={cn(
-          'flex flex-col rounded-xl border border-border bg-card shadow-sm dark:border-slate-800 dark:bg-slate-900/90',
+          'flex flex-col rounded-[12px] border border-[#E7ECF2] bg-[#FFFFFF] shadow-[0_1px_2px_rgba(16,24,40,0.04)]',
           className,
         )}
       >
-        {cardHeader}
-        <div className="p-4">{renderBody(false)}</div>
+        {renderHeader(false)}
+        <div className="flex-1 p-4">{renderBody(false)}</div>
       </div>
 
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B4D]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-label={title}
         >
-          <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl overscroll-contain dark:border-slate-800 dark:bg-slate-900">
-            {cardHeader}
+          <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-[12px] border border-[#E7ECF2] bg-[#FFFFFF] shadow-2xl overscroll-contain">
+            {renderHeader(true)}
             <div className="flex-1 overflow-auto p-6 overscroll-contain">
               {renderBody(true)}
             </div>
