@@ -1,5 +1,18 @@
 import { Module } from '@nestjs/common';
+import {
+  AdmissionCardsController,
+  RegistrationsController,
+  SeatingController,
+} from './registration.controller';
+import { RegistrationService } from './registration.service';
 
-// Domain module: registration. Structure per module: registration.module.ts, registration.controller.ts, registration.service.ts, registration.schemas.ts, registration.test.ts
-@Module({})
+@Module({
+  controllers: [
+    RegistrationsController,
+    AdmissionCardsController,
+    SeatingController,
+  ],
+  providers: [RegistrationService],
+  exports: [RegistrationService],
+})
 export class RegistrationModule {}
