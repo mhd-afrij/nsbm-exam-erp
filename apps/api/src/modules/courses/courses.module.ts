@@ -1,5 +1,13 @@
 import { Module } from '@nestjs/common';
+import {
+  CourseOfferingsController,
+  CoursesController,
+} from './courses.controller';
+import { CoursesService } from './courses.service';
 
-// Domain module: courses. Structure per module: courses.module.ts, courses.controller.ts, courses.service.ts, courses.schemas.ts, courses.test.ts
-@Module({})
+@Module({
+  controllers: [CoursesController, CourseOfferingsController],
+  providers: [CoursesService],
+  exports: [CoursesService],
+})
 export class CoursesModule {}

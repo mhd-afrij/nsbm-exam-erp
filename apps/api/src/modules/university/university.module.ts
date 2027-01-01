@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { UniversityController } from './university.controller';
+import { UniversityService } from './university.service';
 
-// Domain module: university. Structure per module: university.module.ts, university.controller.ts, university.service.ts, university.schemas.ts, university.test.ts
-@Module({})
+@Module({
+  controllers: [UniversityController],
+  providers: [UniversityService],
+  exports: [UniversityService],
+})
 export class UniversityModule {}

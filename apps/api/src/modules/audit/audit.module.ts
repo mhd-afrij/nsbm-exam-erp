@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { AuditController } from './audit.controller';
+import { AuditService } from './audit.service';
 
-// Domain module: audit. Structure per module: audit.module.ts, audit.controller.ts, audit.service.ts, audit.schemas.ts, audit.test.ts
-@Module({})
+@Module({
+  controllers: [AuditController],
+  providers: [AuditService],
+  exports: [AuditService],
+})
 export class AuditModule {}
