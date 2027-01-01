@@ -5,9 +5,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpen,
+  Building,
   Building2,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   GraduationCap,
   LayoutDashboard,
@@ -15,7 +18,6 @@ import {
   Settings,
   ShieldCheck,
   UserCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { PERMISSIONS, type Permission } from '@nsbm/shared';
@@ -66,6 +68,36 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Courses & offerings',
     href: '/courses',
     icon: BookOpen,
+  },
+  {
+    label: 'Halls',
+    href: '/halls',
+    icon: Building,
+    permissions: [
+      PERMISSIONS.HALL_ALLOCATE,
+      PERMISSIONS.SCHEDULE_CREATE,
+      PERMISSIONS.SCHEDULE_APPROVE,
+    ],
+  },
+  {
+    label: 'Exam schedule',
+    href: '/schedule',
+    icon: CalendarClock,
+    permissions: [
+      PERMISSIONS.SCHEDULE_CREATE,
+      PERMISSIONS.SCHEDULE_APPROVE,
+      PERMISSIONS.HALL_ALLOCATE,
+    ],
+  },
+  {
+    label: 'Registration',
+    href: '/registration',
+    icon: ClipboardCheck,
+    permissions: [
+      PERMISSIONS.REGISTRATION_CREATE,
+      PERMISSIONS.REGISTRATION_APPROVE,
+      PERMISSIONS.HALL_ALLOCATE,
+    ],
   },
   {
     label: 'Audit log',
