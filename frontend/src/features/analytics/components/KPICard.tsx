@@ -29,21 +29,22 @@ export interface KPICardProps {
   tooltip?: string;
   dataTag?: 'Actual' | 'Calculated';
   onDrillDown?: () => void;
+  compact?: boolean;
   className?: string;
 }
 
 const STATUS_DOT: Record<KpiStatus, string> = {
-  healthy: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  critical: 'bg-red-500',
-  neutral: 'bg-slate-400',
+  healthy: 'bg-[#16A36A]',
+  warning: 'bg-[#E9A23B]',
+  critical: 'bg-[#DC5555]',
+  neutral: 'bg-[#94A3B8]',
 };
 
-const STATUS_RING: Record<KpiStatus, string> = {
-  healthy: 'border-emerald-500/20',
-  warning: 'border-amber-500/30',
-  critical: 'border-red-500/30',
-  neutral: 'border-border',
+const PROGRESS_FILL: Record<KpiStatus, string> = {
+  healthy: 'bg-[#16A36A]',
+  warning: 'bg-[#E9A23B]',
+  critical: 'bg-[#DC5555]',
+  neutral: 'bg-[#2563EB]',
 };
 
 export function KPICard({
@@ -60,6 +61,7 @@ export function KPICard({
   tooltip,
   dataTag = 'Actual',
   onDrillDown,
+  compact = false,
   className,
 }: KPICardProps) {
   const sparkData = React.useMemo(
@@ -81,21 +83,21 @@ export function KPICard({
         }
       }}
       className={cn(
-        'group relative flex flex-col justify-between rounded-xl border bg-card p-4 text-left shadow-sm transition-colors dark:bg-slate-900/90 dark:border-slate-800',
-        STATUS_RING[status],
+        'group relative flex h-full flex-col justify-between rounded-xl border border-[#E7ECF2] bg-[#FFFFFF] text-left shadow-[0_1px_2px_rgba(23,43,77,0.04)] transition-colors',
+        compact ? 'min-h-[116px] p-3.5' : 'min-h-[140px] p-4',
         isInteractive &&
-          'cursor-pointer hover:border-brand-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary active:scale-[0.99]',
+          'cursor-pointer hover:border-[#2563EB]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]',
         className,
       )}
     >
       {/* Header Row */}
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
           <span
             className={cn('h-2 w-2 shrink-0 rounded-full', STATUS_DOT[status])}
             aria-hidden="true"
           />
-          <span className="truncate text-[13px] font-medium text-ink-secondary dark:text-slate-300">
+          <span className="truncate text-[12.5px] font-medium text-[#718096]">
             {title}
           </span>
           {tooltip && (
@@ -106,7 +108,7 @@ export function KPICard({
                     type="button"
                     onClick={(e) => e.stopPropagation()}
                     aria-label={`Details for ${title}`}
-                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-ink-primary dark:text-slate-400"
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] hover:text-[#172B4D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                   >
                     <Info className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -114,10 +116,10 @@ export function KPICard({
                 <TooltipPrimitive.Portal>
                   <TooltipPrimitive.Content
                     sideOffset={6}
-                    className="z-50 max-w-xs rounded-lg border border-border bg-slate-900 px-3 py-2 text-[12px] text-white shadow-lg"
+                    className="z-50 max-w-xs rounded-lg border border-[#E7ECF2] bg-[#172B4D] px-3 py-2 text-[12px] leading-snug text-white shadow-lg"
                   >
                     {tooltip}
-                    <TooltipPrimitive.Arrow className="fill-slate-900" />
+                    <TooltipPrimitive.Arrow className="fill-[#172B4D]" />
                   </TooltipPrimitive.Content>
                 </TooltipPrimitive.Portal>
               </TooltipPrimitive.Root>
@@ -125,34 +127,39 @@ export function KPICard({
           )}
         </div>
         {icon && (
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-primary-light text-brand-primary dark:bg-brand-primary/20 dark:text-blue-300">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F5F7FA] text-[#163B65]">
             {icon}
           </div>
         )}
       </div>
 
       {/* Main Value + Sparkline */}
-      <div className="mt-2.5 flex items-end justify-between gap-3">
+      <div className="mt-2.5 flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[24px] font-semibold leading-tight tracking-tight text-ink-primary tabular-nums dark:text-white">
+          <div
+            className={cn(
+              'font-semibold leading-tight tracking-tight text-[#172B4D] tabular-nums',
+              compact ? 'text-[21px]' : 'text-[24px]',
+            )}
+          >
             {value}
           </div>
           {subtitle && (
-            <p className="mt-0.5 truncate text-[12px] text-ink-muted dark:text-slate-400">
+            <p className="mt-0.5 truncate text-[11.5px] text-[#718096]">
               {subtitle}
             </p>
           )}
         </div>
 
         {sparkData.length > 1 && (
-          <div className="h-10 w-20 shrink-0" aria-hidden="true">
+          <div className="h-9 w-16 shrink-0" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={sparkData}>
                 <Line
                   type="monotone"
                   dataKey="v"
-                  stroke="#1B5FA8"
-                  strokeWidth={2}
+                  stroke="#2563EB"
+                  strokeWidth={1.75}
                   dot={false}
                   isAnimationActive={false}
                 />
@@ -162,43 +169,36 @@ export function KPICard({
         )}
       </div>
 
-      {/* Progress Bar / Target vs Actual */}
+      {/* Optional Target / Progress Bar */}
       {typeof progress === 'number' && (
-        <div className="mt-3 space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-ink-secondary dark:text-slate-400">
+        <div className="mt-2.5 space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-[#718096]">
             <span>{target ? `Target: ${target.label}` : 'Progress'}</span>
-            <span className="font-medium tabular-nums">
+            <span className="font-medium text-[#172B4D] tabular-nums">
               {Math.min(100, Math.max(0, progress)).toFixed(1)}%
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
             <div
-              className={cn(
-                'h-full rounded-full transition-transform',
-                status === 'critical'
-                  ? 'bg-red-500'
-                  : status === 'warning'
-                    ? 'bg-amber-500'
-                    : 'bg-brand-primary',
-              )}
+              className={cn('h-full rounded-full', PROGRESS_FILL[status])}
               style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
             />
           </div>
         </div>
       )}
 
-      {/* Footer: Delta / Comparison / Drill-down cue */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] dark:border-slate-800">
-        <div className="flex items-center gap-1.5">
+      {/* Footer: Delta / Data Tag / Drill-down cue */}
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#E7ECF2] pt-2 text-[11px]">
+        <div className="flex min-w-0 items-center gap-1.5">
           {typeof deltaPercent === 'number' ? (
             <span
               className={cn(
                 'inline-flex items-center gap-0.5 font-medium tabular-nums',
                 deltaPercent > 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-[#16A36A]'
                   : deltaPercent < 0
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-ink-muted',
+                    ? 'text-[#DC5555]'
+                    : 'text-[#718096]',
               )}
             >
               {deltaPercent > 0 ? (
@@ -211,17 +211,15 @@ export function KPICard({
               {Math.abs(deltaPercent).toFixed(1)}%
             </span>
           ) : (
-            <span className="text-ink-muted dark:text-slate-400">{dataTag}</span>
+            <span className="text-[#718096]">{dataTag}</span>
           )}
           {comparisonLabel && (
-            <span className="text-ink-muted dark:text-slate-400">
-              {comparisonLabel}
-            </span>
+            <span className="truncate text-[#718096]">{comparisonLabel}</span>
           )}
         </div>
         {isInteractive && (
-          <span className="font-medium text-brand-primary opacity-80 group-hover:opacity-100 dark:text-blue-400">
-            Drill down
+          <span className="shrink-0 font-medium text-[#2563EB] opacity-80 transition-opacity group-hover:opacity-100">
+            Details
           </span>
         )}
       </div>

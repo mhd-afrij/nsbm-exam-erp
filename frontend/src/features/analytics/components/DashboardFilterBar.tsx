@@ -1,19 +1,22 @@
 import * as React from 'react';
 import {
   Bookmark,
+  ChevronDown,
   Filter,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { cn } from '@/lib/utils';
 import type {
   DashboardFilterOptions,
   DashboardFilterState,
   SavedDashboardView,
 } from '../types/analytics.types';
 
-interface DashboardFilterBarProps {
+export interface DashboardFilterBarProps {
   filters: DashboardFilterState;
   options: DashboardFilterOptions | null;
   savedViews: SavedDashboardView[];
@@ -37,7 +40,7 @@ export function DashboardFilterBar({
   onApplyView,
   onDeleteView,
 }: DashboardFilterBarProps) {
-  const [expanded, setExpanded] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [viewName, setViewName] = React.useState('');
   const [showSaveInput, setShowSaveInput] = React.useState(false);
 
@@ -55,32 +58,98 @@ export function DashboardFilterBar({
     );
   }, [options, filters.departmentId]);
 
-  const activeChips = React.useMemo(() => {
-    const chips: Array<{ key: keyof DashboardFilterState; label: string }> = [];
-    if (filters.academicYearId) chips.push({ key: 'academicYearId', label: 'Academic Year' });
-    if (filters.semesterId) chips.push({ key: 'semesterId', label: 'Semester' });
-    if (filters.facultyId) chips.push({ key: 'facultyId', label: 'Faculty' });
-    if (filters.departmentId) chips.push({ key: 'departmentId', label: 'Department' });
-    if (filters.programmeId) chips.push({ key: 'programmeId', label: 'Programme' });
-    if (filters.courseId) chips.push({ key: 'courseId', label: 'Course' });
-    if (filters.examType) chips.push({ key: 'examType', label: `Exam: ${filters.examType}` });
-    if (filters.gradeCategory) chips.push({ key: 'gradeCategory', label: `Grade: ${filters.gradeCategory}` });
-    if (filters.registrationStatus) chips.push({ key: 'registrationStatus', label: `Reg: ${filters.registrationStatus}` });
-    if (filters.appealStatus) chips.push({ key: 'appealStatus', label: `Appeal: ${filters.appealStatus}` });
-    if (filters.dateFrom || filters.dateTo) chips.push({ key: 'dateFrom', label: 'Date Range' });
-    return chips;
+  const activeAdvancedCount = React.useMemo(() => {
+    let count = 0;
+    if (filters.programmeId) count += 1;
+    if (filters.courseId) count += 1;
+    if (filters.examType) count += 1;
+    if (filters.gradeCategory) count += 1;
+    if (filters.registrationStatus) count += 1;
+    if (filters.appealStatus) count += 1;
+    if (filters.dateFrom || filters.dateTo) count += 1;
+    return count;
   }, [filters]);
 
+  const activeChips = React.useMemo(() => {
+    const chips: Array<{ key: keyof DashboardFilterState; label: string }> = [];
+    if (filters.academicYearId) {
+      const year = options?.academicYears.find((y) => y.id === filters.academicYearId);
+      chips.push({
+        key: 'academicYearId',
+        label: year ? `Year: ${year.yearLabel}` : 'Academic Year',
+      });
+    }
+    if (filters.semesterId) {
+      const sem = options?.semesters.find((s) => s.id === filters.semesterId);
+      chips.push({
+        key: 'semesterId',
+        label: sem ? sem.label : 'Semester',
+      });
+    }
+    if (filters.facultyId) {
+      const fac = options?.faculties.find((f) => f.id === filters.facultyId);
+      chips.push({
+        key: 'facultyId',
+        label: fac ? fac.name : 'Faculty',
+      });
+    }
+    if (filters.departmentId) {
+      const dept = options?.departments.find((d) => d.id === filters.departmentId);
+      chips.push({
+        key: 'departmentId',
+        label: dept ? dept.name : 'Department',
+      });
+    }
+    if (filters.programmeId) {
+      const prog = options?.programmes.find((p) => p.id === filters.programmeId);
+      chips.push({
+        key: 'programmeId',
+        label: prog ? prog.code : 'Programme',
+      });
+    }
+    if (filters.courseId) {
+      const course = options?.courses.find((c) => c.id === filters.courseId);
+      chips.push({
+        key: 'courseId',
+        label: course ? course.code : 'Course',
+      });
+    }
+    if (filters.examType) {
+      chips.push({ key: 'examType', label: `Exam: ${filters.examType}` });
+    }
+    if (filters.gradeCategory) {
+      chips.push({ key: 'gradeCategory', label: `Grade: ${filters.gradeCategory}` });
+    }
+    if (filters.registrationStatus) {
+      chips.push({
+        key: 'registrationStatus',
+        label: `Reg: ${filters.registrationStatus}`,
+      });
+    }
+    if (filters.appealStatus) {
+      chips.push({ key: 'appealStatus', label: `Appeal: ${filters.appealStatus}` });
+    }
+    if (filters.dateFrom || filters.dateTo) {
+      const from = filters.dateFrom ?? '...';
+      const to = filters.dateTo ?? '...';
+      chips.push({ key: 'dateFrom', label: `Dates: ${from} – ${to}` });
+    }
+    return chips;
+  }, [filters, options]);
+
   const selectCls =
-    'h-8 rounded-lg border border-border bg-card px-2.5 text-[12px] text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+    'h-8 rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] px-2.5 text-[12px] text-[#172B4D] transition-colors hover:border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+    <section
+      aria-label="Dashboard filters"
+      className="rounded-xl border border-[#E7ECF2] bg-[#FFFFFF] p-3 shadow-[0_1px_2px_rgba(23,43,77,0.04)]"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-secondary dark:text-slate-300">
-            <Filter className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-            <span>Global filters</span>
+          <div className="inline-flex items-center gap-1.5 pr-1 text-[12px] font-medium text-[#718096]">
+            <Filter className="h-3.5 w-3.5 text-[#163B65]" aria-hidden="true" />
+            <span>Filters</span>
           </div>
 
           <select
@@ -150,9 +219,25 @@ export function DashboardFilterBar({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            className={cn(
+              'h-8 border-[#E7ECF2] bg-[#FFFFFF] text-[12px] text-[#172B4D] hover:bg-[#F5F7FA]',
+              moreOpen && 'border-[#2563EB]/50 bg-[#EFF6FF] text-[#163B65]',
+            )}
           >
-            {expanded ? 'Fewer filters' : 'More filters (12)'}
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#718096]" aria-hidden="true" />
+            <span>
+              More filters
+              {activeAdvancedCount > 0 ? ` (${activeAdvancedCount})` : ''}
+            </span>
+            <ChevronDown
+              className={cn(
+                'h-3.5 w-3.5 text-[#718096] transition-transform',
+                moreOpen && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
           </Button>
         </div>
 
@@ -161,7 +246,7 @@ export function DashboardFilterBar({
           {savedViews.length > 0 && (
             <select
               aria-label="Saved views"
-              defaultValue=""
+              value=""
               onChange={(e) => {
                 const view = savedViews.find((v) => v.id === e.target.value);
                 if (view) onApplyView(view);
@@ -184,7 +269,7 @@ export function DashboardFilterBar({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!viewName.trim()) return;
-                onSaveView(viewName);
+                onSaveView(viewName.trim());
                 setViewName('');
                 setShowSaveInput(false);
               }}
@@ -195,15 +280,20 @@ export function DashboardFilterBar({
                 value={viewName}
                 onChange={(e) => setViewName(e.target.value)}
                 placeholder="View name..."
-                className="h-8 w-36 rounded-lg border border-border bg-card px-2 text-[12px] dark:border-slate-700 dark:bg-slate-900"
+                autoFocus
+                className="h-8 w-36 rounded-lg border border-[#E7ECF2] bg-[#FFFFFF] px-2.5 text-[12px] text-[#172B4D] placeholder:text-[#718096] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
-              <Button type="submit" size="sm">
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8 bg-[#163B65] text-white hover:bg-[#1E4B7F]"
+              >
                 Save
               </Button>
               <button
                 type="button"
                 onClick={() => setShowSaveInput(false)}
-                className="p-1 text-ink-muted hover:text-ink-primary"
+                className="rounded-md p-1.5 text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
                 aria-label="Cancel save view"
               >
                 <X className="h-3.5 w-3.5" />
@@ -215,24 +305,31 @@ export function DashboardFilterBar({
               variant="outline"
               size="sm"
               onClick={() => setShowSaveInput(true)}
+              className="h-8 border-[#E7ECF2] bg-[#FFFFFF] text-[12px] text-[#172B4D] hover:bg-[#F5F7FA]"
             >
-              <Bookmark className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Save view
+              <Bookmark className="h-3.5 w-3.5 text-[#718096]" aria-hidden="true" />
+              <span>Save view</span>
             </Button>
           )}
 
           {activeChips.length > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Reset
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              className="h-8 text-[12px] text-[#718096] hover:bg-[#F5F7FA] hover:text-[#172B4D]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Reset</span>
             </Button>
           )}
         </div>
       </div>
 
-      {/* Expanded 12-filter row */}
-      {expanded && (
-        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 dark:border-slate-800">
+      {/* Expandable More Filters Panel */}
+      {moreOpen && (
+        <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-[#E7ECF2] pt-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
           <select
             aria-label="Programme"
             value={filters.programmeId ?? ''}
@@ -324,6 +421,7 @@ export function DashboardFilterBar({
             onChange={(e) => onUpdateFilter('dateFrom', e.target.value)}
             className={selectCls}
           />
+
           <input
             type="date"
             aria-label="Date To"
@@ -334,16 +432,18 @@ export function DashboardFilterBar({
 
           {savedViews.length > 0 && (
             <div className="col-span-full flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] text-ink-muted">Manage views:</span>
+              <span className="text-[11px] font-medium text-[#718096]">
+                Saved views:
+              </span>
               {savedViews.map((v) => (
                 <span
                   key={v.id}
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#E7ECF2] bg-[#F5F7FA] px-2 py-0.5 text-[11px] text-[#172B4D]"
                 >
                   <button
                     type="button"
                     onClick={() => onApplyView(v)}
-                    className="hover:underline"
+                    className="font-medium hover:text-[#2563EB] hover:underline"
                   >
                     {v.name}
                   </button>
@@ -351,7 +451,7 @@ export function DashboardFilterBar({
                     type="button"
                     onClick={() => onDeleteView(v.id)}
                     aria-label={`Delete ${v.name}`}
-                    className="text-ink-muted hover:text-red-500"
+                    className="text-[#718096] hover:text-[#DC5555]"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -362,9 +462,9 @@ export function DashboardFilterBar({
         </div>
       )}
 
-      {/* Active Cross-Filter Chips */}
+      {/* Active Filter Chips */}
       {activeChips.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#E7ECF2]/70 pt-2.5">
           {activeChips.map((chip) => (
             <button
               key={chip.key}
@@ -377,14 +477,14 @@ export function DashboardFilterBar({
                   onUpdateFilter(chip.key, undefined);
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-brand-primary-light px-2.5 py-0.5 text-[11px] font-medium text-brand-primary hover:bg-brand-primary/20 dark:bg-brand-primary/20 dark:text-blue-300"
+              className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-medium text-[#163B65] transition-colors hover:bg-[#DBEAFE]"
             >
               <span>{chip.label}</span>
-              <X className="h-3 w-3" aria-hidden="true" />
+              <X className="h-3 w-3 text-[#2563EB]" aria-hidden="true" />
             </button>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
