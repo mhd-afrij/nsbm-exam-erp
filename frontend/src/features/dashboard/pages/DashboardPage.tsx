@@ -1,250 +1,299 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import {
-  ArrowUpRight,
-  BookOpen,
-  Building2,
-  ClipboardList,
-  GraduationCap,
-  Settings,
-  ShieldCheck,
-  UserCheck,
+  Download,
+  Moon,
+  RefreshCw,
+  SlidersHorizontal,
+  Sun,
 } from 'lucide-react';
-import { PERMISSIONS } from '@nsbm/shared';
-import { apiGet, type PaginatedResponse } from '@/lib/api-client';
+import * as Tabs from '@radix-ui/react-tabs';
 import { useAuth } from '@/lib/auth-context';
-import { formatCount } from '@/lib/utils';
-import { PageHeader } from '@/layouts/PageHeader';
-import { Card, CardContent, CardHeader, CardTitle, MetricCard } from '@/components/ui/Card';
-import { Badge, StatusBadge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { DashboardCustomizer, type DashboardSectionVisibility } from '@/features/analytics/components/DashboardCustomizer';
+import { DashboardFilterBar } from '@/features/analytics/components/DashboardFilterBar';
+import { DrillDownPanel } from '@/features/analytics/components/DrillDownPanel';
+import { KPIGrid } from '@/features/analytics/components/KPIGrid';
+import { StandardChartsGrid } from '@/features/analytics/components/StandardCharts';
+import { AdvancedChartsGrid } from '@/features/analytics/components/AdvancedCharts';
+import { OperationalWidgetsGrid } from '@/features/analytics/components/OperationalWidgets';
+import {
+  useDashboardAnalytics,
+  useDashboardTheme,
+} from '@/features/analytics/hooks/useDashboardAnalytics';
+import {
+  exportDataToJson,
+  printDashboardPdf,
+} from '@/features/analytics/utils/exportUtils';
+import type { DrillDownMetric } from '@/features/analytics/types/analytics.types';
 
-interface DashboardMetrics {
-  students: number | null;
-  courses: number | null;
-  faculties: number | null;
-  users: number | null;
-}
+const ROLE_PERSPECTIVES = [
+  { value: '', label: 'My Role (Default)' },
+  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'HEAD_OF_EXAMS', label: 'Head of Examinations' },
+  { value: 'DEAN', label: 'Dean' },
+  { value: 'HEAD_OF_DEPARTMENT', label: 'Head of Department' },
+  { value: 'LECTURER', label: 'Lecturer' },
+  { value: 'EXAMINATION_OFFICER', label: 'Examination Officer' },
+  { value: 'STUDENT', label: 'Student' },
+];
 
 export function DashboardPage() {
-  const { user, hasAnyPermission } = useAuth();
-  const [metrics, setMetrics] = React.useState<DashboardMetrics>({
-    students: null,
-    courses: null,
-    faculties: null,
-    users: null,
+  const { user, hasRole } = useAuth();
+  const primaryRole = user?.roles?.[0]?.role;
+  const isSuperAdmin = hasRole('SUPER_ADMIN');
+
+  const { theme, toggleTheme } = useDashboardTheme();
+  const {
+    filters,
+    filterOptions,
+    data,
+    isLoading,
+    error,
+    savedViews,
+    updateFilter,
+    resetFilters,
+    refresh,
+    saveView,
+    applyView,
+    deleteView,
+  } = useDashboardAnalytics(primaryRole);
+
+  const [activeTab, setActiveTab] = React.useState('overview');
+  const [customizerOpen, setCustomizerOpen] = React.useState(false);
+  const [visibility, setVisibility] = React.useState<DashboardSectionVisibility>({
+    kpis: true,
+    standardCharts: true,
+    advancedCharts: true,
+    operationalWidgets: true,
   });
-  const [isLoading, setIsLoading] = React.useState(true);
 
-  const canReadStudents = hasAnyPermission([PERMISSIONS.STUDENT_READ, PERMISSIONS.STUDENTS_READ]);
-  const canManageUsers = hasAnyPermission([
-    PERMISSIONS.AUTH_MANAGE_USERS,
-    PERMISSIONS.USERS_READ,
-  ]);
-  const canReadAudit = hasAnyPermission([PERMISSIONS.AUDIT_VIEW, PERMISSIONS.AUDIT_READ]);
+  const [drillDown, setDrillDown] = React.useState<{
+    open: boolean;
+    metric: DrillDownMetric | null;
+    title: string;
+  }>({ open: false, metric: null, title: '' });
 
-  React.useEffect(() => {
-    let active = true;
+  const handleDrillDown = React.useCallback(
+    (metric: DrillDownMetric, title: string) => {
+      setDrillDown({ open: true, metric, title });
+    },
+    [],
+  );
 
-    async function loadSummary() {
-      setIsLoading(true);
-      const extractTotal = (res: PaginatedResponse<unknown> | unknown[]) =>
-        Array.isArray(res) ? res.length : (res.total ?? res.items?.length ?? 0);
+  const handleCrossFilter = React.useCallback(
+    (key: 'gradeCategory' | 'facultyId', value: string) => {
+      updateFilter(key, filters[key] === value ? undefined : value);
+    },
+    [filters, updateFilter],
+  );
 
-      const [studentsRes, coursesRes, facultiesRes, usersRes] = await Promise.allSettled([
-        canReadStudents
-          ? apiGet<PaginatedResponse<unknown> | unknown[]>('/api/v1/students?page=1&pageSize=1')
-          : Promise.resolve(null),
-        apiGet<PaginatedResponse<unknown> | unknown[]>('/api/v1/courses?page=1&pageSize=1'),
-        apiGet<PaginatedResponse<unknown> | unknown[]>('/api/v1/faculties?page=1&pageSize=1'),
-        canManageUsers
-          ? apiGet<PaginatedResponse<unknown> | unknown[]>('/api/v1/users?page=1&pageSize=1')
-          : Promise.resolve(null),
-      ]);
-
-      if (!active) return;
-      setMetrics({
-        students:
-          studentsRes.status === 'fulfilled' && studentsRes.value !== null
-            ? extractTotal(studentsRes.value)
-            : null,
-        courses: coursesRes.status === 'fulfilled' ? extractTotal(coursesRes.value) : null,
-        faculties: facultiesRes.status === 'fulfilled' ? extractTotal(facultiesRes.value) : null,
-        users:
-          usersRes.status === 'fulfilled' && usersRes.value !== null
-            ? extractTotal(usersRes.value)
-            : null,
-      });
-      setIsLoading(false);
-    }
-
-    void loadSummary();
-    return () => {
-      active = false;
-    };
-  }, [canReadStudents, canManageUsers]);
-
-  const quickActions = React.useMemo(() => {
-    const items = [
-      {
-        title: 'University structure',
-        description: 'Manage faculties, departments, programmes, academic years, and semesters.',
-        href: '/university',
-        icon: Building2,
-        visible: true,
-      },
-      {
-        title: 'Students',
-        description: 'Search student records, enrolments, and programme statuses.',
-        href: '/students',
-        icon: GraduationCap,
-        visible: canReadStudents,
-      },
-      {
-        title: 'Lecturers',
-        description: 'View academic staff records and department assignments.',
-        href: '/lecturers',
-        icon: UserCheck,
-        visible: canReadStudents,
-      },
-      {
-        title: 'Courses & offerings',
-        description: 'Browse course catalogue, semester offerings, and student enrolments.',
-        href: '/courses',
-        icon: BookOpen,
-        visible: true,
-      },
-      {
-        title: 'Users & roles',
-        description: 'Manage staff accounts, role assignments, and organisational scopes.',
-        href: '/users',
-        icon: ShieldCheck,
-        visible: canManageUsers,
-      },
-      {
-        title: 'Audit log',
-        description: 'Inspect authentication events, role changes, and denied access records.',
-        href: '/audit',
-        icon: ClipboardList,
-        visible: canReadAudit,
-      },
-      {
-        title: 'System settings',
-        description: 'Review university configuration and active grade scale versions.',
-        href: '/settings',
-        icon: Settings,
-        visible: true,
-      },
-    ];
-    return items.filter((item) => item.visible);
-  }, [canReadStudents, canManageUsers, canReadAudit]);
+  const toggleSection = React.useCallback(
+    (key: keyof DashboardSectionVisibility) => {
+      setVisibility((prev) => ({ ...prev, [key]: !prev[key] }));
+    },
+    [],
+  );
 
   return (
-    <div>
-      <PageHeader
-        title={`Welcome, ${user?.fullName ?? 'Staff'}`}
-        description="Overview of your academic administration workspace and permitted modules."
-      />
-
-      {/* Summary Metrics */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          label="Faculties"
-          value={isLoading ? '...' : metrics.faculties !== null ? formatCount(metrics.faculties) : '—'}
-          detail="Active academic faculties"
-          icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
-        />
-        <MetricCard
-          label="Courses"
-          value={isLoading ? '...' : metrics.courses !== null ? formatCount(metrics.courses) : '—'}
-          detail="Registered course modules"
-          icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
-        />
-        {canReadStudents && (
-          <MetricCard
-            label="Students"
-            value={isLoading ? '...' : metrics.students !== null ? formatCount(metrics.students) : '—'}
-            detail="Records within your scope"
-            icon={<GraduationCap className="h-4 w-4" aria-hidden="true" />}
-          />
-        )}
-        {canManageUsers && (
-          <MetricCard
-            label="System users"
-            value={isLoading ? '...' : metrics.users !== null ? formatCount(metrics.users) : '—'}
-            detail="Accounts with assigned roles"
-            icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
-          />
-        )}
-      </div>
-
-      {/* Role & Scope Card + Quick Actions */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Available modules</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {quickActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <Link
-                  key={action.href}
-                  to={action.href}
-                  className="group flex items-start gap-3 rounded-control border border-border bg-card p-3.5 transition-colors hover:border-brand-primary/40 hover:bg-surface/60"
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-brand-primary-light text-brand-primary">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[14px] font-semibold text-ink-primary group-hover:text-brand-primary">
-                        {action.title}
-                      </span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted group-hover:text-brand-primary" aria-hidden="true" />
-                    </div>
-                    <p className="mt-0.5 text-[12px] text-ink-secondary">
-                      {action.description}
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Your access profile</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1">
-              <p className="text-[12px] text-ink-secondary">Account status</p>
-              <StatusBadge status={user?.status ?? 'active'} />
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-[12px] text-ink-secondary">Assigned roles &amp; scopes</p>
-              {user?.roles && user.roles.length > 0 ? (
-                <ul className="space-y-2">
-                  {user.roles.map((r, idx) => (
-                    <li
-                      key={`${r.role}-${r.scopeType}-${idx}`}
-                      className="flex items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 py-2 text-[13px]"
-                    >
-                      <span className="font-medium text-ink-primary">
-                        {r.role.replace(/_/g, ' ')}
-                      </span>
-                      <Badge variant="submitted">{r.scopeType}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-ink-secondary">No roles assigned.</p>
+    <MotionConfig reducedMotion="user">
+      <div className="space-y-5 dark:text-slate-100">
+        {/* Dashboard Header */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[22px] font-semibold tracking-tight text-ink-primary dark:text-white">
+                NSBM Examination Analytics
+              </h1>
+              <Badge variant="approved">Live PostgreSQL</Badge>
+              {data?.activeRole && (
+                <Badge variant="submitted">
+                  {data.activeRole.replace(/_/g, ' ')}
+                </Badge>
               )}
             </div>
-          </CardContent>
-        </Card>
+            <p className="mt-0.5 text-[13px] text-ink-secondary dark:text-slate-400">
+              Welcome back, {user?.fullName ?? 'User'}. Interactive KPIs, cross-filtered charts, and operational monitoring.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isSuperAdmin && (
+              <select
+                aria-label="Role perspective"
+                value={filters.roleView ?? ''}
+                onChange={(e) => updateFilter('roleView', e.target.value)}
+                className="h-8 rounded-lg border border-border bg-card px-2.5 text-[12px] text-ink-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                {ROLE_PERSPECTIVES.map((r) => (
+                  <option key={r.value || 'default'} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleTheme}
+              title="Toggle light/dark theme"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCustomizerOpen(true)}
+            >
+              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Customize
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (data) exportDataToJson('nsbm-dashboard-snapshot', data);
+              }}
+              disabled={!data}
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              JSON
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={printDashboardPdf}
+            >
+              Print / PDF
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={refresh}
+              disabled={isLoading}
+            >
+              <RefreshCw
+                className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* Global 12-Filter Bar */}
+        <DashboardFilterBar
+          filters={filters}
+          options={filterOptions}
+          savedViews={savedViews}
+          onUpdateFilter={updateFilter}
+          onReset={resetFilters}
+          onSaveView={saveView}
+          onApplyView={applyView}
+          onDeleteView={deleteView}
+        />
+
+        {/* Error / Loading / Ready States */}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-[13px] text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+            {error}
+          </div>
+        )}
+
+        {isLoading && !data ? (
+          <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col items-center gap-3">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+              <p className="text-[13px] text-ink-secondary">
+                Aggregating server-side analytics...
+              </p>
+            </div>
+          </div>
+        ) : data ? (
+          <Tabs.Root value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <Tabs.List className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 dark:border-slate-800 dark:bg-slate-900">
+              {[
+                { id: 'overview', label: 'Executive Overview' },
+                { id: 'standard', label: 'Standard Charts' },
+                { id: 'advanced', label: 'Advanced BI' },
+                { id: 'operations', label: 'Operations & Alerts' },
+              ].map((tab) => (
+                <Tabs.Trigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="rounded-lg px-3.5 py-1.5 text-[13px] font-medium text-ink-secondary transition-colors data-[state=active]:bg-brand-primary data-[state=active]:text-white dark:text-slate-300"
+                >
+                  {tab.label}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+
+            <Tabs.Content value="overview" className="space-y-5">
+              {visibility.kpis && (
+                <KPIGrid data={data} onDrillDown={handleDrillDown} showAll={true} />
+              )}
+              {visibility.standardCharts && (
+                <StandardChartsGrid
+                  data={data}
+                  theme={theme}
+                  onCrossFilter={handleCrossFilter}
+                />
+              )}
+              {visibility.operationalWidgets && (
+                <OperationalWidgetsGrid data={data} onDrillDown={handleDrillDown} />
+              )}
+            </Tabs.Content>
+
+            <Tabs.Content value="standard" className="space-y-5">
+              <StandardChartsGrid
+                data={data}
+                theme={theme}
+                onCrossFilter={handleCrossFilter}
+              />
+            </Tabs.Content>
+
+            <Tabs.Content value="advanced" className="space-y-5">
+              <AdvancedChartsGrid data={data} theme={theme} />
+            </Tabs.Content>
+
+            <Tabs.Content value="operations" className="space-y-5">
+              <OperationalWidgetsGrid data={data} onDrillDown={handleDrillDown} />
+            </Tabs.Content>
+          </Tabs.Root>
+        ) : null}
+
+        {/* Drill-Down Drawer */}
+        <DrillDownPanel
+          open={drillDown.open}
+          metric={drillDown.metric}
+          title={drillDown.title}
+          filters={filters}
+          onClose={() => setDrillDown((d) => ({ ...d, open: false }))}
+        />
+
+        {/* Layout Customizer */}
+        <DashboardCustomizer
+          open={customizerOpen}
+          visibility={visibility}
+          onToggle={toggleSection}
+          onClose={() => setCustomizerOpen(false)}
+        />
       </div>
-    </div>
+    </MotionConfig>
   );
 }

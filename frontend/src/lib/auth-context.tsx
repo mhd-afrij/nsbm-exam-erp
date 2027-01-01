@@ -33,6 +33,45 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+interface RawAuthScope {
+  roleCode: Role;
+  scopeType: ScopeType;
+  scopeId?: string | null;
+}
+
+interface RawAuthUser extends Omit<AuthUser, 'roles'> {
+  roles: Array<AuthRoleAssignment | Role>;
+  scopes?: RawAuthScope[];
+}
+
+function normalizeAuthUser(raw: RawAuthUser): AuthUser {
+  let roles: AuthRoleAssignment[];
+  if (Array.isArray(raw.scopes) && raw.scopes.length > 0) {
+    roles = raw.scopes.map((s) => ({
+      role: s.roleCode,
+      scopeType: s.scopeType,
+      scopeId: s.scopeId ?? null,
+    }));
+  } else if (Array.isArray(raw.roles)) {
+    roles = raw.roles.map((r) =>
+      typeof r === 'string'
+        ? { role: r, scopeType: 'university' as ScopeType, scopeId: null }
+        : r,
+    );
+  } else {
+    roles = [];
+  }
+  return {
+    id: raw.id,
+    email: raw.email,
+    fullName: raw.fullName,
+    status: raw.status,
+    mfaEnabled: raw.mfaEnabled,
+    roles,
+    permissions: raw.permissions ?? [],
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -42,7 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
     try {
-      const me = await apiGet<AuthUser>('/api/v1/auth/me');
+      const raw = await apiGet<RawAuthUser>('/api/v1/auth/me');
+      const me = normalizeAuthUser(raw);
       setUser(me);
       return me;
     } catch (err) {
