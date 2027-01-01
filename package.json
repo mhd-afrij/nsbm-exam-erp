@@ -2,7 +2,11 @@
   "name": "nsbm-exam-erp",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["frontend", "backend", "shared"],
+  "workspaces": [
+    "frontend",
+    "backend",
+    "shared"
+  ],
   "scripts": {
     "dev": "npm run dev --workspaces --if-present",
     "dev:api": "npm run dev --workspace=backend",
@@ -17,8 +21,11 @@
     "db:migrate": "prisma migrate deploy --schema=database/prisma/schema.prisma",
     "db:seed": "npm run seed --workspace=backend"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "typescript": "^5.5.0"
   }
 }

@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run start --workspace=@nsbm/backend',
-      url: `${API_URL}/api/v1/health`,
+      port: Number(new URL(API_URL).port || 3001),
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
