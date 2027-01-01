@@ -13,12 +13,12 @@ test.describe('Students & Settings Smoke', () => {
   });
 
   test('navigates to Students directory', async ({ page }) => {
-    await page.getByRole('link', { name: /^students$/i }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^students$/i }).click();
     await expect(page).toHaveURL(/\/students/);
   });
 
   test('navigates to Enterprise Settings Centre', async ({ page }) => {
-    await page.getByRole('link', { name: /^settings$/i }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^settings$/i }).click();
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.getByRole('heading', { name: /settings & configuration/i })).toBeVisible();
   });
